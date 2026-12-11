@@ -3014,12 +3014,20 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       // Landing anywhere else left the guest mid-site, and playFromStart() below
       // declines to run when the current view is not home, so the film would not
       // have played at all.
-      if (location.hash && location.hash !== '#home') {
+      //
+      // The dinner page is the one exception. It is in no menu, deliberately, so
+      // a guest sent its address would arrive at the home page with no way left to
+      // reach it. That link is honoured, and the film sits the arrival out: these
+      // are people who have seen the site already and come back to answer one
+      // question.
+      var wanted = (location.hash || '').replace('#', '');
+      var deepLink = wanted === 'dinner';
+      if (location.hash && location.hash !== '#home' && !deepLink) {
         history.replaceState(null, '', location.pathname + location.search + '#home');
       }
       showView();
       // the video starts moving as the fog lifts, so it never sits still behind the clearing mist
-      playFromStart();
+      if (!deepLink) playFromStart();
       overlay.classList.add('gone');
       root.classList.remove('sealed');
       // the site opens at the very top, on the video, whatever the keyboard or browser did to the scroll position
