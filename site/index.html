@@ -1912,20 +1912,17 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 .faq-item dd a { color: var(--forest); text-underline-offset: .22em; }
 @media (max-width: 600px) { .faq-list { gap: 1.4rem; } .faq-item { padding-top: 1.2rem; } .faq-item dt { font-size: .98rem; letter-spacing: .16em; } }
 
-/* The dinner page reuses the RSVP page's furniture, but the centring and the
-   vertical room for it come from rules keyed to .rsvp, which this section does
-   not carry. Repeated here rather than widening those selectors, which the sheet
-   redefines in several places. */
-.dinner { position: relative; padding-block: clamp(4rem, 10vw, 7rem); }
-.dinner .inner { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.2rem; }
-.dinner .h2 { font-size: clamp(2.8rem, 8vw, 4.6rem); }
-.dinner .lede { font-size: 1.25rem; color: var(--forest); font-weight: 500; }
-
-/* the dinner page borrows the RSVP card wholesale, so it inherits the panel
-   and the contrast work done there; it only needs the course headings */
-.dinner .course-lbl { font-family: var(--f-caps); letter-spacing: .2em; font-size: 1rem; color: var(--forest); margin: .9rem 0 .1rem; }
-.dinner .told-us { font-style: italic; color: var(--ink-soft); margin: 0; }
-.dinner .menu-wait { font-style: italic; }
+/* the dietary summary on the guest list, built for copying into the venue's
+   questionnaire rather than for reading at leisure */
+.diet-summary { margin-top: .4rem; }
+.diet-total { font-weight: 600; }
+.diet-groups { list-style: none; margin: .8rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.diet-groups li { padding-top: .55rem; border-top: 1px solid rgba(137,155,131,.3); }
+.diet-groups li:first-child { border-top: 0; padding-top: 0; }
+.diet-name { display: block; font-family: var(--f-caps); letter-spacing: .14em; color: var(--rose-deep); }
+.diet-who { display: block; color: #46594b; }
+.diet-none { margin-top: .9rem; font-style: italic; color: var(--ink-soft); }
+.diet-actions { margin-top: 1rem; }
 </style>
 <script src="config.js"></script>
 </head>
@@ -2314,55 +2311,6 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       </div>
     </section>
 
-    <!-- Dinner choices. Deliberately absent from the navigation above: Brina &
-         Hugh send this address to the guests who accepted, nearer the day. The
-         dishes come from the Apps Script, not from here, so there is only one
-         copy of the menu to keep right. -->
-    <section class="view dinner wrap" data-view="dinner" aria-labelledby="dinner-h" hidden>
-      <div class="inner">
-        <div class="rsvp-intro" id="dinnerIntro">
-          <p class="eyebrow">Before the day</p>
-          <h2 class="h2" id="dinner-h">Choose your dinner</h2>
-          <p class="lede">Type your first and last name into the box and press Enter.</p>
-          <div class="rose-stage">
-            <form class="rose-form" id="mealForm" novalidate>
-              <label class="sr-only" for="mealName">Your first and last name, as on your invitation. Press Enter to choose your dinner.</label>
-              <input class="rose-input" id="mealName" name="mealName" type="text" autocomplete="name" placeholder="Your first and last name" maxlength="60" enterkeyhint="go">
-            </form>
-          </div>
-          <p class="lock-msg" id="mealMsg" role="status" aria-live="polite"></p>
-        </div>
-
-        <div class="rsvp-card" id="mealCard" hidden>
-          <div class="rsvp-card-inner">
-            <div id="mealFormWrap">
-              <p class="inv-eyebrow">Dinner at the wedding of<br>Brina <span class="amp-alt">&amp;</span> Hugh</p>
-              <h3 id="mealWelcome">Welcome</h3>
-              <p class="inv-date">Saturday, July 31<sup>st</sup> 2027</p>
-              <p class="inv-note" id="mealStatus"></p>
-              <form id="mealChoiceForm" novalidate>
-                <div id="mealPeople" class="people"></div>
-                <div class="card-actions">
-                  <button class="send" id="mealSend" type="submit">Send our choices</button>
-                </div>
-                <p class="demo-note" id="mealSaveMsg" role="status" aria-live="polite"></p>
-              </form>
-              <p class="inv-venue">Wrights Anglers Rest, Dublin Ireland</p>
-            </div>
-            <div class="thanks" id="mealThanks" hidden>
-              <p class="inv-eyebrow">Dinner at the wedding of<br>Brina <span class="amp-alt">&amp;</span> Hugh</p>
-              <h3>Thank you</h3>
-              <p id="mealThanksText"></p>
-              <ul class="summary" id="mealSummary"></ul>
-              <div class="card-actions">
-                <button class="ghost-btn" id="mealEdit" type="button">Change our choices</button>
-              </div>
-              <p class="inv-venue">Wrights Anglers Rest, Dublin Ireland</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
 
     <section class="view rsvp wrap" id="rsvpSection" data-view="rsvp" aria-labelledby="rsvp-h" hidden>
       <div class="inner">
@@ -2449,6 +2397,12 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
               <tbody id="guestRows"><tr><td colspan="3" class="empty">No guests yet. Add the first invitation above.</td></tr></tbody>
             </table>
           </div>
+          <h3>Dietary requirements</h3>
+          <p class="admin-note">What the venue asked for, to go back with their questionnaire at least two to three weeks before the day. Only the guests who have accepted are counted. Anything typed into the "Other" box is kept word for word, since that is usually where an allergy ends up.</p>
+          <div id="dietSummary" class="diet-summary"><p class="empty">No replies yet.</p></div>
+          <div class="diet-actions"><button class="ghost-btn" id="copyDiet" type="button">Copy as text</button></div>
+          <p class="admin-msg" id="copyDietMsg" role="status" aria-live="polite"></p>
+
           <h3>Replies</h3>
           <div id="replies" class="replies"><p class="empty">No replies yet. They'll appear here as guests send them.</p></div>
         </section>
@@ -2512,7 +2466,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 
   
 /* ---------- Tabs (hash views) ---------- */
-  var VIEWS = ['home', 'story', 'schedule', 'venue', 'rsvp', 'faq', 'dinner'];
+  var VIEWS = ['home', 'story', 'schedule', 'venue', 'rsvp', 'faq'];
   function showView() {
     var h = (location.hash || '').replace('#', '');
     var v = VIEWS.indexOf(h) >= 0 ? h : 'home';
@@ -3023,20 +2977,12 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       // Landing anywhere else left the guest mid-site, and playFromStart() below
       // declines to run when the current view is not home, so the film would not
       // have played at all.
-      //
-      // The dinner page is the one exception. It is in no menu, deliberately, so
-      // a guest sent its address would arrive at the home page with no way left to
-      // reach it. That link is honoured, and the film sits the arrival out: these
-      // are people who have seen the site already and come back to answer one
-      // question.
-      var wanted = (location.hash || '').replace('#', '');
-      var deepLink = wanted === 'dinner';
-      if (location.hash && location.hash !== '#home' && !deepLink) {
+      if (location.hash && location.hash !== '#home') {
         history.replaceState(null, '', location.pathname + location.search + '#home');
       }
       showView();
       // the video starts moving as the fog lifts, so it never sits still behind the clearing mist
-      if (!deepLink) playFromStart();
+      playFromStart();
       overlay.classList.add('gone');
       root.classList.remove('sealed');
       // the site opens at the very top, on the video, whatever the keyboard or browser did to the scroll position
@@ -3206,6 +3152,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       guests = d.guests || [];
       renderGuests();
       renderReplies(d.replies || []);
+      renderDietary(d.replies || []);
       return d;
     });
   }
@@ -3950,6 +3897,85 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   }
   var lastSeen = '';
   try { lastSeen = localStorage.getItem('bh-replies-seen') || ''; localStorage.setItem('bh-replies-seen', new Date().toISOString()); } catch (e) {}
+  // What the venue needs for their questionnaire: who is coming, and what they
+  // cannot eat. Counted from the replies already loaded, so there is no call of
+  // its own to make and it is right the moment a reply changes.
+  //
+  // Guests order their dinner at the table on the day, so no dish is collected
+  // here and none is wanted: the venue takes the requirements and handles the
+  // vegetarian and vegan plates quietly from their own kitchen.
+  var dietText = '';
+  function renderDietary(list) {
+    var box = document.getElementById('dietSummary');
+    if (!box) return;
+    box.textContent = '';
+
+    var coming = [];
+    (list || []).forEach(function (r) {
+      (Array.isArray(r.people) ? r.people : []).forEach(function (p) { if (p.attending) coming.push(p); });
+    });
+    if (!coming.length) {
+      box.appendChild(el('p', { cls: 'empty', text: 'Nobody has accepted yet.' }));
+      dietText = '';
+      return;
+    }
+
+    var groups = {}, plain = [];
+    coming.forEach(function (p) {
+      var want = (Array.isArray(p.dietary) ? p.dietary : []).filter(function (x) {
+        return x !== 'Other' && x !== 'No dietary requirements';
+      });
+      // "Other" is only a flag; the words beside it are the thing the kitchen
+      // needs, so they become a heading of their own rather than being folded
+      // into one bucket where a shellfish allergy would read as a tick box.
+      if (p.dietaryOther) want.push(p.dietaryOther);
+      if (!want.length) { plain.push(p.name); return; }
+      want.forEach(function (k) { (groups[k] = groups[k] || []).push(p.name); });
+    });
+
+    var keys = Object.keys(groups).sort(function (a, b) {
+      return groups[b].length - groups[a].length || a.localeCompare(b);
+    });
+    var lines = ['Dietary requirements \u2014 Brina & Hugh, 31 July 2027', coming.length + ' guests accepted so far.', ''];
+
+    box.appendChild(el('p', { cls: 'diet-total', text: coming.length + (coming.length === 1 ? ' guest has' : ' guests have') + ' accepted so far.' }));
+    if (!keys.length) {
+      box.appendChild(el('p', { text: 'Nobody has given a dietary requirement yet.' }));
+      lines.push('No dietary requirements given.');
+    } else {
+      box.appendChild(el('ul', { cls: 'diet-groups' }, keys.map(function (k) {
+        lines.push(k + ' (' + groups[k].length + '): ' + groups[k].join(', '));
+        return el('li', null, [
+          el('span', { cls: 'diet-name', text: k + ' (' + groups[k].length + ')' }),
+          el('span', { cls: 'diet-who', text: groups[k].join(', ') })
+        ]);
+      })));
+    }
+    lines.push('');
+    lines.push('No requirements given: ' + plain.length);
+    box.appendChild(el('p', { cls: 'diet-none', text: plain.length + (plain.length === 1 ? ' guest gave' : ' guests gave') + ' no requirements.' }));
+    dietText = lines.join('\n');
+  }
+
+  var copyDietBtn = document.getElementById('copyDiet');
+  if (copyDietBtn) copyDietBtn.addEventListener('click', function () {
+    var m = document.getElementById('copyDietMsg');
+    if (!dietText) { m.textContent = 'Nothing to copy yet.'; return; }
+    function byHand() {
+      var t = document.createElement('textarea');
+      t.value = dietText;
+      t.style.cssText = 'position:fixed;left:-9999px';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); m.textContent = 'Copied.'; }
+      catch (e) { m.textContent = 'Couldn\u2019t copy it. Select the list and copy it by hand.'; }
+      t.remove();
+    }
+    // the clipboard API needs a secure page and a permission that can be refused,
+    // so the old way stands behind it rather than the button doing nothing
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(dietText).then(function () { m.textContent = 'Copied.'; }, byHand);
+    else byHand();
+  });
+
   function renderReplies(list) {
     var box = document.getElementById('replies');
     box.textContent = '';
@@ -4015,132 +4041,6 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   }
 
 
-/* ---------- Dinner choices ----------
-   A second, quieter ask, months after the RSVP and only of the people who
-   said yes. The menu is not written here: the Apps Script sends it with the
-   guest, so the dishes live in exactly one place and the page cannot offer
-   something the kitchen is not making. Until the menu is filled in there,
-   this page says so and refuses to save. */
-  (function () {
-    var plate = document.getElementById('mealForm');
-    if (!plate) return;
-    var input = document.getElementById('mealName');
-    var msg = document.getElementById('mealMsg');
-    var intro = document.getElementById('dinnerIntro');
-    var card = document.getElementById('mealCard');
-    var wrap = document.getElementById('mealFormWrap');
-    var done = document.getElementById('mealThanks');
-    var sendBtn = document.getElementById('mealSend');
-    var saveMsg = document.getElementById('mealSaveMsg');
-    var busy = false, guest = null, menu = [], party = [], typed = '';
-
-    function key(course) { return String(course).replace(/[^a-z0-9]+/gi, ''); }
-
-    function block(p) {
-      var kids = [el('legend', { text: p.name })];
-      // what they already told us, so nobody has to remember what they asked for
-      var diet = (p.dietary || []).filter(function (x) { return x !== 'Other'; });
-      if (p.dietaryOther) diet.push(p.dietaryOther);
-      if (diet.length) kids.push(el('p', { cls: 'told-us', text: 'You told us: ' + diet.join(', ') }));
-      menu.forEach(function (course) {
-        kids.push(el('p', { cls: 'course-lbl', text: course.course }));
-        kids.push(el('div', { cls: 'choice' }, (course.options || []).map(function (o) {
-          return el('label', null, [
-            el('input', { type: 'radio', name: 'm' + p.i + '-' + key(course.course), value: o, checked: (p.meals || {})[course.course] === o }),
-            document.createTextNode(' ' + o)
-          ]);
-        })));
-      });
-      return el('fieldset', { cls: 'person', 'data-i': String(p.i) }, kids);
-    }
-
-    function build() {
-      document.getElementById('mealWelcome').textContent = party.map(function (p) { return first(p.name); }).join(' & ');
-      var status = document.getElementById('mealStatus');
-      var people = document.getElementById('mealPeople');
-      people.textContent = '';
-      saveMsg.textContent = '';
-      if (!menu.length) {
-        status.className = 'inv-note menu-wait';
-        status.textContent = 'The menu is not settled yet. Brina & Hugh will be in touch when it is, and this page will be ready for you then.';
-        sendBtn.hidden = true;
-      } else {
-        status.className = 'inv-note';
-        status.textContent = party.some(function (p) { return Object.keys(p.meals || {}).length; })
-          ? 'You have chosen already. Change anything below and send it again.'
-          : 'Please choose a dish for each person below.';
-        sendBtn.hidden = false;
-        party.forEach(function (p) { people.appendChild(block(p)); });
-      }
-      done.hidden = true; wrap.hidden = false;
-    }
-
-    function thanks(saved) {
-      document.getElementById('mealThanksText').textContent = 'That is everything we need. We will pass it on to the kitchen.';
-      var list = document.getElementById('mealSummary');
-      list.textContent = '';
-      saved.forEach(function (p) {
-        var picked = Object.keys(p.meals || {}).map(function (c) { return c + ': ' + p.meals[c]; });
-        list.appendChild(el('li', null, [
-          el('span', { cls: 's-name', text: p.name }),
-          el('span', { cls: 's-detail', text: picked.join(' \u00b7 ') || 'no choice recorded' })
-        ]));
-      });
-      wrap.hidden = true; done.hidden = false;
-    }
-
-    plate.addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (busy) return;
-      var n = input.value.trim();
-      if (!n) { msg.textContent = 'Type your name, then press Enter.'; input.focus(); return; }
-      busy = true; input.readOnly = true; msg.textContent = 'One moment\u2026';
-      api('findGuestMeals', { name: n }).then(function (d) {
-        typed = n; guest = d.invite;
-        menu = Array.isArray(d.menu) ? d.menu : [];
-        party = Array.isArray(d.people) ? d.people : [];
-        msg.textContent = ''; input.blur();
-        intro.hidden = true;
-        card.hidden = false;
-        card.classList.add('fade-in');
-        build();
-        window.scrollTo(0, 0);
-      }).catch(function (err) {
-        busy = false; input.readOnly = false;
-        msg.textContent = (err && err.message) || 'We couldn\u2019t find that name on the guest list.';
-        input.focus();
-      });
-    });
-
-    document.getElementById('mealChoiceForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (!menu.length) return;
-      var choices = {}, short = [];
-      party.forEach(function (p) {
-        var per = {};
-        menu.forEach(function (course) {
-          var sel = document.querySelector('input[name="m' + p.i + '-' + key(course.course) + '"]:checked');
-          if (sel) per[course.course] = sel.value; else short.push(first(p.name) + '\u2019s ' + course.course.toLowerCase());
-        });
-        choices[String(p.i)] = per;
-      });
-      if (short.length) { saveMsg.textContent = 'Still to choose: ' + short.join(', ') + '.'; return; }
-      sendBtn.disabled = true; saveMsg.textContent = 'Sending\u2026';
-      api('submitMeals', { name: typed, inviteId: guest.id, choices: choices }).then(function (d) {
-        sendBtn.disabled = false; saveMsg.textContent = '';
-        party = Array.isArray(d.people) ? d.people.map(function (p, i) {
-          return { i: p.i, name: p.name, meals: p.meals, dietary: (party[i] || {}).dietary, dietaryOther: (party[i] || {}).dietaryOther };
-        }) : party;
-        thanks(d.people || []);
-        window.scrollTo(0, 0);
-      }).catch(function (err) {
-        sendBtn.disabled = false;
-        saveMsg.textContent = (err && err.message) || 'Something went wrong. Please try again.';
-      });
-    });
-
-    document.getElementById('mealEdit').addEventListener('click', function () { build(); window.scrollTo(0, 0); });
-  })();
 
 })();
 </script>
