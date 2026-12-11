@@ -1892,6 +1892,31 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   .venue.band { background: rgba(243,235,221,.76); }
 }
 
+/* A sixth tab pushed the bar past its width. The bar is capped at 1080px however
+   wide the window is, and it scrolls rather than wraps with its scrollbar hidden,
+   so the overflowing tab is simply unreachable, on a wide screen as much as a
+   narrow one. Above the hamburger breakpoint the tabs are set a little tighter
+   instead: 986px against the 1080 available, which leaves room for a seventh. */
+@media (min-width: 1041px) {
+  .tab-mono { font-size: 1.6rem; }
+  .tab { padding: .7rem .55rem; letter-spacing: .14em; }
+}
+
+/* questions: a plain list, the answer set in the body face under a small
+   capitals question, matching the venue page rather than inventing a look */
+.faq-list { margin: 2.4rem auto 0; padding: 0; max-width: 56rem; display: flex; flex-direction: column; gap: 1.8rem; }
+.faq-item { padding-top: 1.6rem; border-top: 1px solid rgba(137,155,131,.4); }
+.faq-item:first-child { padding-top: 0; border-top: 0; }
+.faq-item dt { font-family: var(--f-caps); letter-spacing: .2em; font-size: 1.05rem; color: var(--rose-deep); margin-bottom: .5rem; }
+.faq-item dd { margin: 0; color: #46594b; line-height: 1.6; max-width: 54ch; }
+.faq-item dd a { color: var(--forest); text-underline-offset: .22em; }
+@media (max-width: 600px) { .faq-list { gap: 1.4rem; } .faq-item { padding-top: 1.2rem; } .faq-item dt { font-size: .98rem; letter-spacing: .16em; } }
+
+/* the dinner page borrows the RSVP card wholesale, so it inherits the panel
+   and the contrast work done there; it only needs the course headings */
+.dinner .course-lbl { font-family: var(--f-caps); letter-spacing: .2em; font-size: 1rem; color: var(--forest); margin: .9rem 0 .1rem; }
+.dinner .told-us { font-style: italic; color: var(--ink-soft); margin: 0; }
+.dinner .menu-wait { font-style: italic; }
 </style>
 <script src="config.js"></script>
 </head>
@@ -1964,6 +1989,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
         <a class="tab" href="#venue" data-tab="venue">Venue &amp; Where to Stay</a>
         <a class="tab" href="#rsvp" data-tab="rsvp">RSVP</a>
         <a class="tab" href="#story" data-tab="story">Our Story</a>
+        <a class="tab" href="#faq" data-tab="faq">FAQ</a>
       </div>
     </div>
   </nav>
@@ -2254,6 +2280,81 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     </section>
 
     <!-- RSVP -->
+    <!-- Questions -->
+    <section class="view faq band wrap" data-view="faq" aria-labelledby="faq-h" hidden>
+      <div class="inner">
+        <div class="view-head">
+          <p class="eyebrow">Good to know</p>
+          <h2 class="h2" id="faq-h">Questions</h2>
+          <p class="lede">A few things worth knowing before the day. If there is anything else, just ask us.</p>
+        </div>
+        <dl class="faq-list">
+          <div class="faq-item">
+            <dt>Can we bring the children?</dt>
+            <dd>We have decided to keep the day an adults-only celebration, so we are asking that only the guests named on your invitation come along. We hope it gives you an evening off to enjoy yourselves with us.</dd>
+          </div>
+          <div class="faq-item">
+            <dt>Where should we stay?</dt>
+            <dd>Wherever suits you best. We have not held a block of rooms at any hotel, so please book whatever works for you. There are a few suggestions near the venue on the <a href="#venue">Venue &amp; Where to Stay</a> page, including the hotel we will be staying in ourselves.</dd>
+          </div>
+          <div class="faq-item">
+            <dt>Will we see you while we are in Dublin?</dt>
+            <dd>We would love that. We will both be in Dublin for a few days before the wedding and for a few days afterwards, so do let us know if you are around and we will find a time.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- Dinner choices. Deliberately absent from the navigation above: Brina &
+         Hugh send this address to the guests who accepted, nearer the day. The
+         dishes come from the Apps Script, not from here, so there is only one
+         copy of the menu to keep right. -->
+    <section class="view dinner wrap" data-view="dinner" aria-labelledby="dinner-h" hidden>
+      <div class="inner">
+        <div class="rsvp-intro" id="dinnerIntro">
+          <p class="eyebrow">Before the day</p>
+          <h2 class="h2" id="dinner-h">Choose your dinner</h2>
+          <p class="lede">Type your first and last name, the same one you replied with, and press Enter.</p>
+          <div class="rose-stage">
+            <form class="rose-form" id="mealForm" novalidate>
+              <label class="sr-only" for="mealName">Your first and last name, as on your invitation. Press Enter to choose your dinner.</label>
+              <input class="rose-input" id="mealName" name="mealName" type="text" autocomplete="name" placeholder="Your first and last name" maxlength="60" enterkeyhint="go">
+            </form>
+          </div>
+          <p class="lock-msg" id="mealMsg" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="rsvp-card" id="mealCard" hidden>
+          <div class="rsvp-card-inner">
+            <div id="mealFormWrap">
+              <p class="inv-eyebrow">Dinner at the wedding of<br>Brina <span class="amp-alt">&amp;</span> Hugh</p>
+              <h3 id="mealWelcome">Welcome</h3>
+              <p class="inv-date">Saturday, July 31<sup>st</sup> 2027</p>
+              <p class="inv-note" id="mealStatus"></p>
+              <form id="mealChoiceForm" novalidate>
+                <div id="mealPeople" class="people"></div>
+                <div class="card-actions">
+                  <button class="send" id="mealSend" type="submit">Send our choices</button>
+                </div>
+                <p class="demo-note" id="mealSaveMsg" role="status" aria-live="polite"></p>
+              </form>
+              <p class="inv-venue">Wrights Anglers Rest, Dublin Ireland</p>
+            </div>
+            <div class="thanks" id="mealThanks" hidden>
+              <p class="inv-eyebrow">Dinner at the wedding of<br>Brina <span class="amp-alt">&amp;</span> Hugh</p>
+              <h3>Thank you</h3>
+              <p id="mealThanksText"></p>
+              <ul class="summary" id="mealSummary"></ul>
+              <div class="card-actions">
+                <button class="ghost-btn" id="mealEdit" type="button">Change our choices</button>
+              </div>
+              <p class="inv-venue">Wrights Anglers Rest, Dublin Ireland</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="view rsvp wrap" id="rsvpSection" data-view="rsvp" aria-labelledby="rsvp-h" hidden>
       <div class="inner">
         <div class="rsvp-intro" id="rsvpIntro">
@@ -2402,7 +2503,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 
   
 /* ---------- Tabs (hash views) ---------- */
-  var VIEWS = ['home', 'story', 'schedule', 'venue', 'rsvp'];
+  var VIEWS = ['home', 'story', 'schedule', 'venue', 'rsvp', 'faq', 'dinner'];
   function showView() {
     var h = (location.hash || '').replace('#', '');
     var v = VIEWS.indexOf(h) >= 0 ? h : 'home';
@@ -3896,6 +3997,133 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     });
   }
 
+
+/* ---------- Dinner choices ----------
+   A second, quieter ask, months after the RSVP and only of the people who
+   said yes. The menu is not written here: the Apps Script sends it with the
+   guest, so the dishes live in exactly one place and the page cannot offer
+   something the kitchen is not making. Until the menu is filled in there,
+   this page says so and refuses to save. */
+  (function () {
+    var plate = document.getElementById('mealForm');
+    if (!plate) return;
+    var input = document.getElementById('mealName');
+    var msg = document.getElementById('mealMsg');
+    var intro = document.getElementById('dinnerIntro');
+    var card = document.getElementById('mealCard');
+    var wrap = document.getElementById('mealFormWrap');
+    var done = document.getElementById('mealThanks');
+    var sendBtn = document.getElementById('mealSend');
+    var saveMsg = document.getElementById('mealSaveMsg');
+    var busy = false, guest = null, menu = [], party = [], typed = '';
+
+    function key(course) { return String(course).replace(/[^a-z0-9]+/gi, ''); }
+
+    function block(p) {
+      var kids = [el('legend', { text: p.name })];
+      // what they already told us, so nobody has to remember what they asked for
+      var diet = (p.dietary || []).filter(function (x) { return x !== 'Other'; });
+      if (p.dietaryOther) diet.push(p.dietaryOther);
+      if (diet.length) kids.push(el('p', { cls: 'told-us', text: 'You told us: ' + diet.join(', ') }));
+      menu.forEach(function (course) {
+        kids.push(el('p', { cls: 'course-lbl', text: course.course }));
+        kids.push(el('div', { cls: 'choice' }, (course.options || []).map(function (o) {
+          return el('label', null, [
+            el('input', { type: 'radio', name: 'm' + p.i + '-' + key(course.course), value: o, checked: (p.meals || {})[course.course] === o }),
+            document.createTextNode(' ' + o)
+          ]);
+        })));
+      });
+      return el('fieldset', { cls: 'person', 'data-i': String(p.i) }, kids);
+    }
+
+    function build() {
+      document.getElementById('mealWelcome').textContent = party.map(function (p) { return first(p.name); }).join(' & ');
+      var status = document.getElementById('mealStatus');
+      var people = document.getElementById('mealPeople');
+      people.textContent = '';
+      saveMsg.textContent = '';
+      if (!menu.length) {
+        status.className = 'inv-note menu-wait';
+        status.textContent = 'The menu is not settled yet. Brina & Hugh will be in touch when it is, and this page will be ready for you then.';
+        sendBtn.hidden = true;
+      } else {
+        status.className = 'inv-note';
+        status.textContent = party.some(function (p) { return Object.keys(p.meals || {}).length; })
+          ? 'You have chosen already. Change anything below and send it again.'
+          : 'Please choose a dish for each person below.';
+        sendBtn.hidden = false;
+        party.forEach(function (p) { people.appendChild(block(p)); });
+      }
+      done.hidden = true; wrap.hidden = false;
+    }
+
+    function thanks(saved) {
+      document.getElementById('mealThanksText').textContent = 'That is everything we need. We will pass it on to the kitchen.';
+      var list = document.getElementById('mealSummary');
+      list.textContent = '';
+      saved.forEach(function (p) {
+        var picked = Object.keys(p.meals || {}).map(function (c) { return c + ': ' + p.meals[c]; });
+        list.appendChild(el('li', null, [
+          el('span', { cls: 's-name', text: p.name }),
+          el('span', { cls: 's-detail', text: picked.join(' \u00b7 ') || 'no choice recorded' })
+        ]));
+      });
+      wrap.hidden = true; done.hidden = false;
+    }
+
+    plate.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (busy) return;
+      var n = input.value.trim();
+      if (!n) { msg.textContent = 'Type your name, then press Enter.'; input.focus(); return; }
+      busy = true; input.readOnly = true; msg.textContent = 'One moment\u2026';
+      api('findGuestMeals', { name: n }).then(function (d) {
+        typed = n; guest = d.invite;
+        menu = Array.isArray(d.menu) ? d.menu : [];
+        party = Array.isArray(d.people) ? d.people : [];
+        msg.textContent = ''; input.blur();
+        intro.hidden = true;
+        card.hidden = false;
+        card.classList.add('fade-in');
+        build();
+        window.scrollTo(0, 0);
+      }).catch(function (err) {
+        busy = false; input.readOnly = false;
+        msg.textContent = (err && err.message) || 'We couldn\u2019t find that name on the guest list.';
+        input.focus();
+      });
+    });
+
+    document.getElementById('mealChoiceForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!menu.length) return;
+      var choices = {}, short = [];
+      party.forEach(function (p) {
+        var per = {};
+        menu.forEach(function (course) {
+          var sel = document.querySelector('input[name="m' + p.i + '-' + key(course.course) + '"]:checked');
+          if (sel) per[course.course] = sel.value; else short.push(first(p.name) + '\u2019s ' + course.course.toLowerCase());
+        });
+        choices[String(p.i)] = per;
+      });
+      if (short.length) { saveMsg.textContent = 'Still to choose: ' + short.join(', ') + '.'; return; }
+      sendBtn.disabled = true; saveMsg.textContent = 'Sending\u2026';
+      api('submitMeals', { name: typed, inviteId: guest.id, choices: choices }).then(function (d) {
+        sendBtn.disabled = false; saveMsg.textContent = '';
+        party = Array.isArray(d.people) ? d.people.map(function (p, i) {
+          return { i: p.i, name: p.name, meals: p.meals, dietary: (party[i] || {}).dietary, dietaryOther: (party[i] || {}).dietaryOther };
+        }) : party;
+        thanks(d.people || []);
+        window.scrollTo(0, 0);
+      }).catch(function (err) {
+        sendBtn.disabled = false;
+        saveMsg.textContent = (err && err.message) || 'Something went wrong. Please try again.';
+      });
+    });
+
+    document.getElementById('mealEdit').addEventListener('click', function () { build(); window.scrollTo(0, 0); });
+  })();
 
 })();
 </script>

@@ -49,10 +49,24 @@ var REPLY_HEADERS = [
   'revisions',
   'people_json',
   'history_json',
+  'meals_at',
 ];
 
 var TYPES = ['single', 'plus_one', 'couple'];
 var DIETS = ['No dietary requirements', 'Vegetarian', 'Vegan', 'Pescatarian', 'Gluten-free', 'Dairy-free', 'Nut allergy', 'Other'];
+
+// The dinner choices, asked for separately once the replies are in. Each entry
+// is one course: what to call it, and the dishes to choose between. Add a
+// course by adding an entry; there is nothing to change on the website.
+//
+//   var MENU = [
+//     { course: 'Main course', options: ['A dish', 'Another dish'] },
+//     { course: 'Dessert',     options: ['A pudding', 'Another pudding'] }
+//   ];
+//
+// Left empty, the dinner page tells guests the menu is not settled yet and
+// refuses to save anything, so nobody can pick a dish that does not exist.
+var MENU = [];
 
 // Replies can be sent and changed until the end of 1 June 2027, Irish time.
 var DEADLINE = new Date('2027-06-02T00:00:00+01:00');
@@ -72,6 +86,8 @@ function doPost(e) {
 
     if (action === 'findGuest') return json({ ok: true, data: findGuest(body.name) });
     if (action === 'submitRsvp') return json({ ok: true, data: submitRsvp(body) });
+    if (action === 'findGuestMeals') return json({ ok: true, data: findGuestMeals(body.name) });
+    if (action === 'submitMeals') return json({ ok: true, data: submitMeals(body) });
 
     if (action === 'adminList') {
       requireAdmin(body.token);
@@ -172,6 +188,7 @@ function replyOut(r) {
     createdAt: String(r.created_at || ''),
     updatedAt: String(r.updated_at || ''),
     revisions: Number(r.revisions) || 0,
+    mealsAt: String(r.meals_at || ''),
   };
 }
 
@@ -237,6 +254,17 @@ function submitRsvp(body) {
     var history = prev ? parseJson(prev.history_json, []).slice(-4) : [];
     if (prev) history.push({ people: parseJson(prev.people_json, []), songs: prev.songs, comments: prev.comments, savedAt: prev.updated_at });
 
+    // A dinner choice already made survives a change to the reply, as long as
+    // that person is still coming and still goes by the same name. Someone who
+    // switches to declining loses theirs, which is what should happen.
+    if (prev) {
+      var earlier = parseJson(prev.people_json, []);
+      people.forEach(function (p) {
+        if (!p.attending) return;
+        earlier.forEach(function (q) { if (q && q.meals && norm(q.name) === norm(p.name)) p.meals = q.meals; });
+      });
+    }
+
     var record = {
       invite_id: g.id,
       invited_as: g.name,
@@ -260,9 +288,107 @@ function submitRsvp(body) {
 
 function summaryLine(p) {
   if (!p.attending) return p.name + ': declines';
-  var d = p.dietary.filter(function (x) { return x !== 'Other'; });
+  var d = (p.dietary || []).filter(function (x) { return x !== 'Other'; });
   if (p.dietaryOther) d.push(p.dietaryOther);
-  return p.name + ': attending' + (d.length ? ' (' + d.join(', ') + ')' : '');
+  var line = p.name + ': attending' + (d.length ? ' (' + d.join(', ') + ')' : '');
+  var picked = [];
+  if (p.meals) Object.keys(p.meals).forEach(function (c) { if (p.meals[c]) picked.push(c + ': ' + p.meals[c]); });
+  return line + (picked.length ? ' \u2014 ' + picked.join(', ') : '');
+}
+
+// ---------------------------------------------------------------------------
+// Dinner choices
+//
+// Asked for separately, nearer the day, and only of the people who said yes.
+// The page is not linked anywhere on the website: Brina & Hugh send the
+// address to the guests who accepted.
+// ---------------------------------------------------------------------------
+
+/** A guest types their name on the dinner page. Returns only the people coming. */
+function findGuestMeals(name) {
+  var hit = matchGuest(readTab(TAB_GUESTS).rows, name);
+  if (!hit) fail('We couldn\u2019t find that name on the guest list. Please type it as it appears on your invitation.', 'not_found');
+  var g = guestOut(hit.row);
+
+  var reply = null;
+  readTab(TAB_REPLIES).rows.forEach(function (r) { if (String(r.invite_id) === g.id) reply = replyOut(r); });
+  if (!reply) fail('We don\u2019t have a reply for that name yet. Please send your RSVP first.', 'no_reply');
+
+  var coming = [];
+  reply.people.forEach(function (p, i) {
+    if (!p.attending) return;
+    coming.push({ i: i, name: p.name, dietary: p.dietary || [], dietaryOther: p.dietaryOther || '', meals: p.meals || {} });
+  });
+  if (!coming.length) fail('This page is for the guests who are able to join us. Please get in touch with Brina & Hugh if that has changed.', 'not_attending');
+
+  return { invite: g, people: coming, menu: MENU, chosenAt: reply.mealsAt };
+}
+
+/** Save the dinner choices. Only the people already marked as attending get one. */
+function submitMeals(body) {
+  if (!MENU.length) fail('The menu isn\u2019t settled yet. Brina & Hugh will be in touch when it is.', 'no_menu');
+
+  var hit = matchGuest(readTab(TAB_GUESTS).rows, body.name);
+  if (!hit || String(hit.row.id) !== String(body.inviteId)) fail('We couldn\u2019t match this to an invitation. Please type your name again.', 'not_found');
+  var g = guestOut(hit.row);
+  var choices = (body.choices && typeof body.choices === 'object') ? body.choices : {};
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var tab = readTab(TAB_REPLIES);
+    var prev = null;
+    tab.rows.forEach(function (r) { if (String(r.invite_id) === g.id) prev = r; });
+    if (!prev) fail('We don\u2019t have a reply for that name yet. Please send your RSVP first.', 'no_reply');
+
+    // The choices are written onto the reply the guest already sent, so the
+    // sheet keeps one row per invitation rather than two things to join up.
+    var people = parseJson(prev.people_json, []);
+    var missing = [];
+    people.forEach(function (p, i) {
+      if (!p.attending) { delete p.meals; return; }
+      var picked = choices[String(i)] || {};
+      var meals = {};
+      MENU.forEach(function (course) {
+        var want = clean(picked[course.course], 120);
+        // Anything that is not on the menu is dropped rather than trusted.
+        if (course.options.indexOf(want) >= 0) meals[course.course] = want;
+        else missing.push(p.name + ', ' + course.course);
+      });
+      p.meals = meals;
+    });
+    if (missing.length) fail('Please choose a dish for everyone: ' + missing.join('; ') + '.', 'bad_request');
+
+    prev.people_json = JSON.stringify(people);
+    prev.summary = people.map(summaryLine).join('\n');
+    prev.meals_at = new Date().toISOString();
+    writeRow(tab, prev._row, prev);
+    notifyMeals(prev, people);
+
+    var coming = [];
+    people.forEach(function (p, i) { if (p.attending) coming.push({ i: i, name: p.name, meals: p.meals || {} }); });
+    return { people: coming, menu: MENU, chosenAt: prev.meals_at };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Tells Brina & Hugh a set of dinner choices has come in. */
+function notifyMeals(record, people) {
+  var props = PropertiesService.getScriptProperties();
+  var to = props.getProperty('NOTIFY_EMAIL');
+  var cc = props.getProperty('NOTIFY_CC');
+  if (!to) return;
+  try {
+    var lines = people.filter(function (p) { return p.attending; }).map(summaryLine);
+    var mail = {
+      to: to,
+      subject: 'Dinner choices from ' + record.invited_as,
+      body: lines.join('\n') + '\n\nSent from the wedding website.',
+    };
+    if (cc) mail.cc = cc;
+    MailApp.sendEmail(mail);
+  } catch (e) {}
 }
 
 function notify(record, changed) {
