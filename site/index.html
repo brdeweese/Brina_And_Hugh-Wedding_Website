@@ -1912,6 +1912,15 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 .faq-item dd a { color: var(--forest); text-underline-offset: .22em; }
 @media (max-width: 600px) { .faq-list { gap: 1.4rem; } .faq-item { padding-top: 1.2rem; } .faq-item dt { font-size: .98rem; letter-spacing: .16em; } }
 
+/* The dinner page reuses the RSVP page's furniture, but the centring and the
+   vertical room for it come from rules keyed to .rsvp, which this section does
+   not carry. Repeated here rather than widening those selectors, which the sheet
+   redefines in several places. */
+.dinner { position: relative; padding-block: clamp(4rem, 10vw, 7rem); }
+.dinner .inner { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.2rem; }
+.dinner .h2 { font-size: clamp(2.8rem, 8vw, 4.6rem); }
+.dinner .lede { font-size: 1.25rem; color: var(--forest); font-weight: 500; }
+
 /* the dinner page borrows the RSVP card wholesale, so it inherits the panel
    and the contrast work done there; it only needs the course headings */
 .dinner .course-lbl { font-family: var(--f-caps); letter-spacing: .2em; font-size: 1rem; color: var(--forest); margin: .9rem 0 .1rem; }
@@ -2314,7 +2323,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
         <div class="rsvp-intro" id="dinnerIntro">
           <p class="eyebrow">Before the day</p>
           <h2 class="h2" id="dinner-h">Choose your dinner</h2>
-          <p class="lede">Type your first and last name, the same one you replied with, and press Enter.</p>
+          <p class="lede">Type your first and last name into the box and press Enter.</p>
           <div class="rose-stage">
             <form class="rose-form" id="mealForm" novalidate>
               <label class="sr-only" for="mealName">Your first and last name, as on your invitation. Press Enter to choose your dinner.</label>
