@@ -54,8 +54,8 @@ var REPLY_HEADERS = [
 var TYPES = ['single', 'plus_one', 'couple'];
 var DIETS = ['No dietary requirements', 'Vegetarian', 'Vegan', 'Pescatarian', 'Gluten-free', 'Dairy-free', 'Nut allergy', 'Other'];
 
-// Replies can be sent and changed until the end of 1 June 2027, Irish time.
-var DEADLINE = new Date('2027-06-02T00:00:00+01:00');
+// Replies can be sent and changed until the end of 31 March 2027, Irish time.
+var DEADLINE = new Date('2027-04-01T00:00:00+01:00');
 
 // ---------------------------------------------------------------------------
 // Web app entry points
@@ -208,7 +208,7 @@ function findGuest(name) {
 
 /** Save or update a reply. The guest's typed name must still match the invitation. */
 function submitRsvp(body) {
-  if (Date.now() >= DEADLINE.getTime()) fail('Replies closed on 1 June 2027. Please contact Brina & Hugh directly.', 'closed');
+  if (Date.now() >= DEADLINE.getTime()) fail('Replies closed on 31 March 2027. Please contact Brina & Hugh directly.', 'closed');
 
   var hit = matchGuest(readTab(TAB_GUESTS).rows, body.name);
   if (!hit || String(hit.row.id) !== String(body.inviteId)) fail('We couldn\u2019t match this reply to an invitation. Please type your name again.', 'not_found');

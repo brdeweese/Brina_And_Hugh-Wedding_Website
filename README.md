@@ -21,7 +21,7 @@ One page, plain HTML, published to GitHub Pages straight from the
 - **RSVP.** A guest types their name. If it is on the guest list, the lake walk
   plays and their reply card appears, already showing everyone on their
   invitation. They answer for each person, choose dietary requirements, and can
-  add songs and a note. They can come back and change it until 1 June 2027, and
+  add songs and a note. They can come back and change it until 31 March 2027, and
   download a keepsake RSVP card as a picture.
 - **Guest list (just you).** Add `?admin` to the address, for example
   <https://brdeweese.github.io/Brina_And_Hugh-Wedding_Website/?admin#rsvp>, and

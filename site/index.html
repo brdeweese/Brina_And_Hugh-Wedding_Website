@@ -3186,7 +3186,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   var guests = [], allReplies = [], current = null, busy = false, typedName = '';
   var myReply = null, isEditor = false, adminStarted = false, adminToken = '';
   var DIETS = ['No dietary requirements', 'Vegetarian', 'Vegan', 'Pescatarian', 'Gluten-free', 'Dairy-free', 'Nut allergy', 'Other'];
-  var DEADLINE = new Date('2027-06-02T00:00:00+01:00');   // replies can change until the end of 1 June 2027 (Irish time)
+  var DEADLINE = new Date('2027-04-01T00:00:00+01:00');   // replies can change until the end of 31 March 2027 (Irish time)
   function canChange() { return Date.now() < DEADLINE.getTime(); }
 
   // Accents, case, spacing and punctuation are all ignored, so O'Connor, OConnor
@@ -3373,8 +3373,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     document.getElementById('inviteLine').textContent = inviteText(g, party);
     var status = document.getElementById('replyStatus');
     status.textContent = myReply
-      ? 'You replied on ' + fmtDate(myReply.createdAt || myReply.submittedAt) + '. Change anything below and send it again before 1 June 2027.'
-      : 'Please reply by 1 June 2027. You can change your reply until then.';
+      ? 'You replied on ' + fmtDate(myReply.createdAt || myReply.submittedAt) + '. Change anything below and send it again before 31 March 2027.'
+      : 'Please reply by 31 March 2027. You can change your reply until then.';
     var people = document.getElementById('people');
     people.textContent = '';
     party.forEach(function (p, i) { people.appendChild(personBlock(p, i, myReply && myReply.people ? myReply.people[i] : null)); });
@@ -3411,8 +3411,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     if (r.comments) ul.appendChild(el('li', null, [el('span', { cls: 's-status', text: 'Your note' }), el('span', { cls: 's-detail', text: r.comments })]));
     var open = canChange();
     document.getElementById('thanksNote').textContent = open
-      ? 'You can change your reply until 1 June 2027.'
-      : 'Replies closed on 1 June 2027. To make a change, please contact Brina & Hugh.';
+      ? 'You can change your reply until 31 March 2027.'
+      : 'Replies closed on 31 March 2027. To make a change, please contact Brina & Hugh.';
     document.getElementById('editRsvp').hidden = !open;
     // nobody who has just sent their regrets wants to be asked to save the date
     document.getElementById('addCal').hidden = !anyone;
@@ -3433,7 +3433,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     e.preventDefault();
     if (!current) return;
     var saveMsg = document.getElementById('saveMsg');
-    if (!canChange()) { saveMsg.textContent = 'Replies closed on 1 June 2027. Please contact Brina & Hugh directly.'; return; }
+    if (!canChange()) { saveMsg.textContent = 'Replies closed on 31 March 2027. Please contact Brina & Hugh directly.'; return; }
     var people = current.party.map(function (p, i) {
       var name = p.fixed ? p.name : (document.getElementById('p' + i + '-name').value.trim() || ('Guest of ' + current.party[0].name));
       var diets = Array.prototype.filter.call(document.querySelectorAll('#people .person[data-i="' + i + '"] .diet input'), function (b) { return b.checked; }).map(function (b) { return b.value; });
