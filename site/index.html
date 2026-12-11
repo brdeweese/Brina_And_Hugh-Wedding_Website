@@ -1956,6 +1956,43 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 .note-card { padding: .9rem 1rem; border: 1px solid rgba(137,155,131,.35); background: rgba(250,246,238,.55); }
 .note-who { font-family: var(--f-caps); letter-spacing: .14em; font-size: .85rem; color: var(--rose-deep); margin: 0 0 .35rem; }
 .note-body { margin: 0; color: #46594b; white-space: pre-wrap; }
+/* ---------- the invitation while the passcode is being typed ---------- */
+@media (max-width: 700px) {
+  /* The envelope took its width from the viewport's height as well as its
+     width: min(700px, 100vw - 52px, (100svh - 215px) * 1.383). A phone reports
+     a far shorter viewport the moment the keyboard is up, and that third term
+     then wins, so tapping the line shrank the whole invitation to roughly four
+     fifths of its size and it appeared to flinch away. Width alone decides it
+     here, and the keyboard cannot change the width, so nothing moves. */
+  .envelope { width: min(700px, calc(100vw - 52px)); }
+
+  /* matched to what the keyboard leaves visible, from the visual viewport */
+  .overlay.typing { height: var(--vv-h, 100%); top: var(--vv-top, 0px); bottom: auto; }
+
+  /* and the card comes a little closer, so the printed line and what is being
+     typed on it are the thing in front of you. Quicker than the envelope's own
+     1.7s, which is paced for the card sliding out of the pocket, not for a tap.
+     It stops at 1.18: at 1.26 the card measured 383px across a 375px screen
+     and hung off both edges, where this leaves a margin either side. */
+  .overlay.typing .envelope.s4 { transform: scale(1.18); transition: transform .45s cubic-bezier(.3,0,.2,1); }
+}
+/* ---------- moving between pages on a phone ---------- */
+/* Pages were swapped by hiding one and showing the next, with nothing in
+   between, so a tap on the menu cut straight from one to the other. A page
+   coming back from display:none restarts its animations, so the fade needs no
+   script and no class to be added and taken away again.
+
+   Opacity alone, deliberately. A transform here would make this section the
+   containing block for anything fixed inside it, and the page backgrounds are
+   fixed; opacity makes a stacking context but not a containing block, so the
+   backgrounds stay where they are.
+
+   This is incidental movement rather than one of the set pieces, so it steps
+   aside when the phone asks for less motion. */
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .view { animation: viewIn .38s ease both; }
+  @keyframes viewIn { from { opacity: 0 } to { opacity: 1 } }
+}
 </style>
 <script src="config.js"></script>
 </head>
@@ -3112,6 +3149,36 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       if (touchy && !pwInput.value) pwMsg.textContent = 'Tap the line to type the password';
     }, T(4000));
   pwInput.addEventListener('input', function () { if (pwMsg.textContent === 'Tap the line to type the password') pwMsg.textContent = ''; });
+
+  // Fixed means fixed to the window, and a phone does not shorten the window
+  // for its keyboard: the overlay kept its full height, the keys covered the
+  // lower half of it, and the page scrolled inside to compensate. While the
+  // field has focus the overlay is matched to the part still visible, which
+  // the visual viewport reports, and kept in step as that part moves.
+  (function () {
+    var vv = window.visualViewport;
+    if (!vv) return;
+    var phone = window.matchMedia('(max-width: 700px)');
+    function sync() {
+      overlay.style.setProperty('--vv-h', vv.height + 'px');
+      overlay.style.setProperty('--vv-top', vv.offsetTop + 'px');
+    }
+    function stop() {
+      overlay.classList.remove('typing');
+      overlay.style.removeProperty('--vv-h');
+      overlay.style.removeProperty('--vv-top');
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+    }
+    pwInput.addEventListener('focus', function () {
+      if (!phone.matches) return;
+      sync();
+      overlay.classList.add('typing');
+      vv.addEventListener('resize', sync);
+      vv.addEventListener('scroll', sync);
+    });
+    pwInput.addEventListener('blur', stop);
+  })();
   }
   env.addEventListener('click', function (e) {
     if (e.target.closest('.pw-form')) return;
