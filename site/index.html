@@ -3247,7 +3247,14 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   if (wantsAdmin) {
     var loginEl = document.getElementById('adminLogin');
     var showLogin = function () { loginEl.hidden = false; };
-    if (adminToken) loadAdmin().then(function () { isEditor = true; setupViewSwitch(); }).catch(function () { adminToken = ''; try { sessionStorage.removeItem('bh-admin'); } catch (e) {} showLogin(); });
+    if (adminToken) {
+      var startedWith = adminToken;
+      loadAdmin().then(function () { isEditor = true; setupViewSwitch(); }, function () {
+        // someone signed in while this was in flight: that passcode stands
+        if (adminToken !== startedWith) return;
+        adminToken = ''; try { sessionStorage.removeItem('bh-admin'); } catch (e) {} showLogin();
+      });
+    }
     else showLogin();
     document.getElementById('adminLoginForm').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -3260,7 +3267,11 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
         try { sessionStorage.setItem('bh-admin', pass); } catch (e2) {}
         m.textContent = ''; loginEl.hidden = true;
         isEditor = true; setupViewSwitch();
-      }).catch(function (err) { adminToken = ''; m.textContent = (err && err.message) || 'That passcode isn’t right.'; });
+      }, function (err) {
+        // only a refused passcode reaches here, never a fault in the lines above
+        if (adminToken === pass) adminToken = '';
+        m.textContent = (err && err.message) || 'That passcode isn’t right.';
+      });
     });
   }
 
@@ -4294,12 +4305,17 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
         })
         .catch(function (err) { gm.textContent = (err && err.code === 'duplicate') ? err.message : 'Couldn’t add that guest. Please try again.'; });
     });
+    // Refresh and Sign out left the page in the wildflowers rebuild. Looking
+    // them up threw, and startAdmin runs inside the sign-in chain, so the throw
+    // was reported as a refused passcode and cleared the one that had just
+    // worked. Guarded, so the page can be without them.
     var refresh = document.getElementById('adminRefresh');
-    refresh.addEventListener('click', function () {
+    if (refresh) refresh.addEventListener('click', function () {
       refresh.disabled = true; refresh.textContent = 'Refreshing…';
       loadAdmin().catch(function () {}).then(function () { refresh.disabled = false; refresh.textContent = 'Refresh'; });
     });
-    document.getElementById('adminSignOut').addEventListener('click', function () {
+    var signOut = document.getElementById('adminSignOut');
+    if (signOut) signOut.addEventListener('click', function () {
       try { sessionStorage.removeItem('bh-admin'); sessionStorage.removeItem('bh-view'); } catch (e) {}
       location.href = location.pathname + location.hash;
     });
