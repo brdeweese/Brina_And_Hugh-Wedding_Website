@@ -1923,6 +1923,33 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 .diet-who { display: block; color: #46594b; }
 .diet-none { margin-top: .9rem; font-style: italic; color: var(--ink-soft); }
 .diet-actions { margin-top: 1rem; }
+/* the guest list, split into panels behind a row of tabs: everything at once
+   was a single scroll of a hundred names */
+.admin-tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin: 1.2rem 0 0; border-bottom: 1px solid rgba(137,155,131,.4); }
+.admin-tab { font: 500 .9rem var(--f-caps); letter-spacing: .14em; color: var(--ink-soft); background: transparent; border: 0; border-bottom: 2px solid transparent; padding: .7rem .8rem; min-height: 44px; cursor: pointer; margin-bottom: -1px; }
+.admin-tab:hover { color: var(--forest); }
+.admin-tab[aria-selected="true"] { color: var(--forest); border-bottom-color: var(--rose-deep); }
+.admin-tab .tab-n { font-size: .85em; opacity: .8; }
+.admin-tab .tab-n:not(:empty)::before { content: "("; }
+.admin-tab .tab-n:not(:empty)::after { content: ")"; }
+.admin-panel { padding-top: 1.2rem; }
+.admin-panel:focus-visible { outline: 2px solid var(--forest); outline-offset: 4px; }
+.admin-panel h4 { font-family: var(--f-caps); letter-spacing: .18em; font-size: 1rem; color: var(--rose-deep); margin: 1.6rem 0 .6rem; }
+
+.stat-row { display: flex; flex-wrap: wrap; gap: .8rem; }
+.stat { flex: 1 1 8rem; padding: 1rem 1.1rem; border: 1px solid rgba(137,155,131,.4); background: rgba(250,246,238,.55); display: flex; flex-direction: column; gap: .2rem; }
+.stat-n { font-family: var(--f-caps); font-size: 2.2rem; line-height: 1; color: var(--forest); }
+.stat-l { font-family: var(--f-caps); letter-spacing: .16em; font-size: .85rem; color: var(--ink-soft); }
+.stat.yes { border-top: 3px solid var(--forest); }
+.stat.no { border-top: 3px solid var(--rose-deep); }
+.stat.wait { border-top: 3px solid var(--brass); }
+
+.names { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.names li { padding: .55rem 0; border-top: 1px solid rgba(137,155,131,.28); display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .9rem; }
+.names li:first-child { border-top: 0; }
+.n-name { color: var(--forest); }
+.n-note { color: var(--ink-soft); font-style: italic; font-size: .95em; }
+@media (max-width: 560px) { .admin-tab { padding: .7rem .55rem; letter-spacing: .1em; font-size: .82rem; } .stat-n { font-size: 1.8rem; } }
 </style>
 <script src="config.js"></script>
 </head>
@@ -2381,7 +2408,51 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
         </section>
 <section class="admin" id="admin" hidden aria-labelledby="admin-h">
           <h3 id="admin-h">Guest list</h3>
-          <p class="admin-note">Only you can see this section. Use the switch in the bottom-left corner to see the page as a guest would. Add each invitation here. Guests unlock the RSVP by typing their name exactly as it's entered below; either name on a couple's invitation works.</p>
+          <p class="admin-note">Only you can see this section. Use the switch in the bottom-left corner to see the page as a guest would.</p>
+
+          <div class="admin-tabs" role="tablist" aria-label="Guest list sections">
+            <button class="admin-tab" type="button" role="tab" id="atab-overview" data-panel="overview" aria-controls="apanel-overview" aria-selected="false" tabindex="-1">Overview</button>
+            <button class="admin-tab" type="button" role="tab" id="atab-coming" data-panel="coming" aria-controls="apanel-coming" aria-selected="false" tabindex="-1">Coming <span class="tab-n" id="tabNYes"></span></button>
+            <button class="admin-tab" type="button" role="tab" id="atab-declined" data-panel="declined" aria-controls="apanel-declined" aria-selected="false" tabindex="-1">Not coming <span class="tab-n" id="tabNNo"></span></button>
+            <button class="admin-tab" type="button" role="tab" id="atab-diet" data-panel="diet" aria-controls="apanel-diet" aria-selected="false" tabindex="-1">Dietary</button>
+            <button class="admin-tab" type="button" role="tab" id="atab-replies" data-panel="replies" aria-controls="apanel-replies" aria-selected="false" tabindex="-1">Replies</button>
+            <button class="admin-tab" type="button" role="tab" id="atab-list" data-panel="list" aria-controls="apanel-list" aria-selected="false" tabindex="-1">Invitations</button>
+          </div>
+
+          <div class="admin-panel" id="apanel-overview" role="tabpanel" aria-labelledby="atab-overview" tabindex="0" hidden>
+            <div class="stat-row">
+              <div class="stat yes"><span class="stat-n" id="statYes">0</span><span class="stat-l">Coming</span></div>
+              <div class="stat no"><span class="stat-n" id="statNo">0</span><span class="stat-l">Not coming</span></div>
+              <div class="stat wait"><span class="stat-n" id="statWait">0</span><span class="stat-l">Yet to reply</span></div>
+            </div>
+            <p class="admin-note" id="statLine"></p>
+            <h4>Invitations with no reply yet</h4>
+            <div id="awaiting" class="name-list"><p class="empty">Nothing to chase.</p></div>
+          </div>
+
+          <div class="admin-panel" id="apanel-coming" role="tabpanel" aria-labelledby="atab-coming" tabindex="0" hidden>
+            <p class="admin-note">Everyone who has accepted, counted one by one rather than by invitation.</p>
+            <div id="comingList" class="name-list"><p class="empty">Nobody has accepted yet.</p></div>
+          </div>
+
+          <div class="admin-panel" id="apanel-declined" role="tabpanel" aria-labelledby="atab-declined" tabindex="0" hidden>
+            <div id="declinedList" class="name-list"><p class="empty">Nobody has declined.</p></div>
+          </div>
+
+          <div class="admin-panel" id="apanel-diet" role="tabpanel" aria-labelledby="atab-diet" tabindex="0" hidden>
+            <p class="admin-note">What the venue asked for, to go back with their questionnaire at least two to three weeks before the day. Only the guests who have accepted are counted. Anything typed into the "Other" box is kept word for word, since that is usually where an allergy ends up.</p>
+            <div id="dietSummary" class="diet-summary"><p class="empty">No replies yet.</p></div>
+            <div class="diet-actions"><button class="ghost-btn" id="copyDiet" type="button">Copy as text</button></div>
+            <p class="admin-msg" id="copyDietMsg" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="admin-panel" id="apanel-replies" role="tabpanel" aria-labelledby="atab-replies" tabindex="0" hidden>
+            <p class="admin-note">Each reply as it was sent, with any songs and notes, and a mark against the ones that changed.</p>
+            <div id="replies" class="replies"><p class="empty">No replies yet. They'll appear here as guests send them.</p></div>
+          </div>
+
+          <div class="admin-panel" id="apanel-list" role="tabpanel" aria-labelledby="atab-list" tabindex="0" hidden>
+            <p class="admin-note">Guests unlock the RSVP by typing their name exactly as it is entered here; either name on a couple's invitation works.</p>
           <form class="admin-form" id="guestForm" novalidate>
             <div class="field"><label class="lbl" for="gName">Guest's full name</label><input id="gName" type="text" autocomplete="off" required></div>
             <div class="field"><label class="lbl" for="gType">Invitation</label>
@@ -2397,14 +2468,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
               <tbody id="guestRows"><tr><td colspan="3" class="empty">No guests yet. Add the first invitation above.</td></tr></tbody>
             </table>
           </div>
-          <h3>Dietary requirements</h3>
-          <p class="admin-note">What the venue asked for, to go back with their questionnaire at least two to three weeks before the day. Only the guests who have accepted are counted. Anything typed into the "Other" box is kept word for word, since that is usually where an allergy ends up.</p>
-          <div id="dietSummary" class="diet-summary"><p class="empty">No replies yet.</p></div>
-          <div class="diet-actions"><button class="ghost-btn" id="copyDiet" type="button">Copy as text</button></div>
-          <p class="admin-msg" id="copyDietMsg" role="status" aria-live="polite"></p>
+          </div>
 
-          <h3>Replies</h3>
-          <div id="replies" class="replies"><p class="empty">No replies yet. They'll appear here as guests send them.</p></div>
         </section>
       </div>
     </section>
@@ -3094,7 +3159,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   var adminEl = document.getElementById('admin');
   var formWrap = document.getElementById('rsvpFormWrap');
   var thanks = document.getElementById('thanks');
-  var guests = [], current = null, busy = false, typedName = '';
+  var guests = [], allReplies = [], current = null, busy = false, typedName = '';
   var myReply = null, isEditor = false, adminStarted = false, adminToken = '';
   var DIETS = ['No dietary requirements', 'Vegetarian', 'Vegan', 'Pescatarian', 'Gluten-free', 'Dairy-free', 'Nut allergy', 'Other'];
   var DEADLINE = new Date('2027-06-02T00:00:00+01:00');   // replies can change until the end of 1 June 2027 (Irish time)
@@ -3150,9 +3215,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   function loadAdmin() {
     return api('adminList', { token: adminToken }).then(function (d) {
       guests = d.guests || [];
-      renderGuests();
-      renderReplies(d.replies || []);
-      renderDietary(d.replies || []);
+      allReplies = d.replies || [];
+      renderAdmin();
       return d;
     });
   }
@@ -3854,7 +3918,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       mode = m;
       try { sessionStorage.setItem('bh-view', m); } catch (e) {}
       box.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === m)); });
-      if (m === 'admin') { if (!adminStarted) startAdmin(); adminEl.hidden = false; renderGuests(); }
+      if (m === 'admin') { if (!adminStarted) startAdmin(); adminEl.hidden = false; renderAdmin(); }
       else adminEl.hidden = true;
     }
     box.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { apply(b.getAttribute('data-mode')); }); });
@@ -3975,6 +4039,124 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(dietText).then(function () { m.textContent = 'Copied.'; }, byHand);
     else byHand();
   });
+
+  // Each panel is drawn from the same two lists already in hand, so switching
+  // between them costs nothing and none of them can disagree with another.
+  function renderAdmin() {
+    if (!adminStarted || adminEl.hidden) return;
+    renderGuests();
+    renderOverview();
+    renderPeopleLists();
+    renderDietary(allReplies);
+    renderReplies(allReplies);
+  }
+
+  function seatsOf(g) { return g.type === 'single' ? 1 : 2; }
+  function partyName(g) {
+    if (g.type === 'couple') return g.name + ' & ' + g.partner;
+    if (g.type === 'plus_one') return g.name + ' + guest';
+    return g.name;
+  }
+  function everyone() {
+    var out = [];
+    allReplies.forEach(function (r) {
+      (Array.isArray(r.people) ? r.people : []).forEach(function (p) { out.push({ p: p, r: r }); });
+    });
+    return out;
+  }
+  function dietOf(p) {
+    var d = (Array.isArray(p.dietary) ? p.dietary : []).filter(function (x) {
+      return x !== 'Other' && x !== 'No dietary requirements';
+    });
+    if (p.dietaryOther) d.push(p.dietaryOther);
+    return d;
+  }
+  function nameList(box, rows, emptyText) {
+    box.textContent = '';
+    if (!rows.length) { box.appendChild(el('p', { cls: 'empty', text: emptyText })); return; }
+    box.appendChild(el('ul', { cls: 'names' }, rows.map(function (row) {
+      return el('li', null, [
+        el('span', { cls: 'n-name', text: row.name }),
+        row.note ? el('span', { cls: 'n-note', text: row.note }) : null
+      ]);
+    })));
+  }
+
+  function renderOverview() {
+    var all = everyone();
+    var yes = all.filter(function (x) { return x.p.attending; }).length;
+    var no = all.length - yes;
+
+    // Who is still owed a nudge is counted by seat, not by invitation, so a
+    // couple who have not replied read as two people rather than one.
+    var replied = {};
+    allReplies.forEach(function (r) { replied[String(r.inviteId)] = true; });
+    var waiting = guests.filter(function (g) { return !replied[String(g.id)]; });
+    var waitingSeats = waiting.reduce(function (a, g) { return a + seatsOf(g); }, 0);
+
+    document.getElementById('statYes').textContent = yes;
+    document.getElementById('statNo').textContent = no;
+    document.getElementById('statWait').textContent = waitingSeats;
+    document.getElementById('tabNYes').textContent = yes ? String(yes) : '';
+    document.getElementById('tabNNo').textContent = no ? String(no) : '';
+
+    var seats = guests.reduce(function (a, g) { return a + seatsOf(g); }, 0);
+    document.getElementById('statLine').textContent =
+      guests.length + (guests.length === 1 ? ' invitation' : ' invitations') + ', ' + seats +
+      (seats === 1 ? ' person' : ' people') + ' invited. ' + allReplies.length +
+      (allReplies.length === 1 ? ' reply' : ' replies') + ' in.';
+
+    nameList(document.getElementById('awaiting'),
+      waiting.slice().sort(function (a, b) { return norm(a.name) < norm(b.name) ? -1 : 1; })
+        .map(function (g) { return { name: partyName(g), note: typeLabel(g) }; }),
+      guests.length ? 'Everyone has replied.' : 'No invitations yet.');
+  }
+
+  function renderPeopleLists() {
+    var all = everyone();
+    function sorted(want) {
+      return all.filter(function (x) { return !!x.p.attending === want; })
+        .sort(function (a, b) { return norm(a.p.name) < norm(b.p.name) ? -1 : 1; });
+    }
+    nameList(document.getElementById('comingList'), sorted(true).map(function (x) {
+      var d = dietOf(x.p);
+      return { name: x.p.name, note: d.length ? d.join(', ') : '' };
+    }), 'Nobody has accepted yet.');
+    nameList(document.getElementById('declinedList'), sorted(false).map(function (x) {
+      return { name: x.p.name, note: 'replied ' + fmtDate(x.r.updatedAt || x.r.createdAt) };
+    }), 'Nobody has declined.');
+  }
+
+  // The tabs: one panel at a time, with the arrow keys moving between them as
+  // a tablist is expected to, and the chosen one kept for the next visit.
+  var adminTabs = [].slice.call(document.querySelectorAll('.admin-tab'));
+  function showPanel(name) {
+    adminTabs.forEach(function (t) {
+      var on = t.getAttribute('data-panel') === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      var p = document.getElementById('apanel-' + t.getAttribute('data-panel'));
+      if (p) p.hidden = !on;
+    });
+    try { sessionStorage.setItem('bh-admin-tab', name); } catch (e) {}
+  }
+  adminTabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { showPanel(t.getAttribute('data-panel')); });
+    t.addEventListener('keydown', function (e) {
+      var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      var next = adminTabs[(i + step + adminTabs.length) % adminTabs.length];
+      next.focus();
+      showPanel(next.getAttribute('data-panel'));
+    });
+  });
+  if (adminTabs.length) {
+    var want = 'overview';
+    try { want = sessionStorage.getItem('bh-admin-tab') || 'overview'; } catch (e) {}
+    if (!document.getElementById('apanel-' + want)) want = 'overview';
+    showPanel(want);
+  }
 
   function renderReplies(list) {
     var box = document.getElementById('replies');
