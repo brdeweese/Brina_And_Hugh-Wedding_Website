@@ -1969,12 +1969,9 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   /* matched to what the keyboard leaves visible, from the visual viewport */
   .overlay.typing { height: var(--vv-h, 100%); top: var(--vv-top, 0px); bottom: auto; }
 
-  /* and the card comes a little closer, so the printed line and what is being
-     typed on it are the thing in front of you. Quicker than the envelope's own
-     1.7s, which is paced for the card sliding out of the pocket, not for a tap.
-     It stops at 1.18: at 1.26 the card measured 383px across a 375px screen
-     and hung off both edges, where this leaves a margin either side. */
-  .overlay.typing .envelope.s4 { transform: scale(1.18); transition: transform .45s cubic-bezier(.3,0,.2,1); }
+  /* The card is left exactly as the opening left it. It already comes forward
+     to 1.15 when it settles out of the pocket, and a second move on tapping
+     the line was one more thing shifting under your thumb for no gain. */
 }
 /* ---------- moving between pages on a phone ---------- */
 /* Pages were swapped by hiding one and showing the next, with nothing in
