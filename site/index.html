@@ -1950,6 +1950,12 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 .n-name { color: var(--forest); }
 .n-note { color: var(--ink-soft); font-style: italic; font-size: .95em; }
 @media (max-width: 560px) { .admin-tab { padding: .7rem .55rem; letter-spacing: .1em; font-size: .82rem; } .stat-n { font-size: 1.8rem; } }
+/* notes are somebody talking to you, so they keep their line breaks and sit in
+   their own card rather than being squeezed onto one line like a name */
+.notes-list { display: flex; flex-direction: column; gap: .9rem; }
+.note-card { padding: .9rem 1rem; border: 1px solid rgba(137,155,131,.35); background: rgba(250,246,238,.55); }
+.note-who { font-family: var(--f-caps); letter-spacing: .14em; font-size: .85rem; color: var(--rose-deep); margin: 0 0 .35rem; }
+.note-body { margin: 0; color: #46594b; white-space: pre-wrap; }
 </style>
 <script src="config.js"></script>
 </head>
@@ -2415,6 +2421,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
             <button class="admin-tab" type="button" role="tab" id="atab-coming" data-panel="coming" aria-controls="apanel-coming" aria-selected="false" tabindex="-1">Coming <span class="tab-n" id="tabNYes"></span></button>
             <button class="admin-tab" type="button" role="tab" id="atab-declined" data-panel="declined" aria-controls="apanel-declined" aria-selected="false" tabindex="-1">Not coming <span class="tab-n" id="tabNNo"></span></button>
             <button class="admin-tab" type="button" role="tab" id="atab-diet" data-panel="diet" aria-controls="apanel-diet" aria-selected="false" tabindex="-1">Dietary</button>
+            <button class="admin-tab" type="button" role="tab" id="atab-songs" data-panel="songs" aria-controls="apanel-songs" aria-selected="false" tabindex="-1">Songs <span class="tab-n" id="tabNSongs"></span></button>
+            <button class="admin-tab" type="button" role="tab" id="atab-notes" data-panel="notes" aria-controls="apanel-notes" aria-selected="false" tabindex="-1">Notes <span class="tab-n" id="tabNNotes"></span></button>
             <button class="admin-tab" type="button" role="tab" id="atab-replies" data-panel="replies" aria-controls="apanel-replies" aria-selected="false" tabindex="-1">Replies</button>
             <button class="admin-tab" type="button" role="tab" id="atab-list" data-panel="list" aria-controls="apanel-list" aria-selected="false" tabindex="-1">Invitations</button>
           </div>
@@ -2444,6 +2452,18 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
             <div id="dietSummary" class="diet-summary"><p class="empty">No replies yet.</p></div>
             <div class="diet-actions"><button class="ghost-btn" id="copyDiet" type="button">Copy as text</button></div>
             <p class="admin-msg" id="copyDietMsg" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="admin-panel" id="apanel-songs" role="tabpanel" aria-labelledby="atab-songs" tabindex="0" hidden>
+            <p class="admin-note">Every song asked for, gathered into one list for whoever is playing. The same song asked for twice appears once, with everyone who wanted it.</p>
+            <div id="songsList" class="name-list"><p class="empty">No songs yet.</p></div>
+            <div class="diet-actions"><button class="ghost-btn" id="copySongs" type="button">Copy as text</button></div>
+            <p class="admin-msg" id="copySongsMsg" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="admin-panel" id="apanel-notes" role="tabpanel" aria-labelledby="atab-notes" tabindex="0" hidden>
+            <p class="admin-note">Anything guests added in the last box of the RSVP.</p>
+            <div id="notesList" class="notes-list"><p class="empty">No notes yet.</p></div>
           </div>
 
           <div class="admin-panel" id="apanel-replies" role="tabpanel" aria-labelledby="atab-replies" tabindex="0" hidden>
@@ -4021,13 +4041,11 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     dietText = lines.join('\n');
   }
 
-  var copyDietBtn = document.getElementById('copyDiet');
-  if (copyDietBtn) copyDietBtn.addEventListener('click', function () {
-    var m = document.getElementById('copyDietMsg');
-    if (!dietText) { m.textContent = 'Nothing to copy yet.'; return; }
+  function copyText(text, m) {
+    if (!text) { m.textContent = 'Nothing to copy yet.'; return; }
     function byHand() {
       var t = document.createElement('textarea');
-      t.value = dietText;
+      t.value = text;
       t.style.cssText = 'position:fixed;left:-9999px';
       document.body.appendChild(t); t.select();
       try { document.execCommand('copy'); m.textContent = 'Copied.'; }
@@ -4036,8 +4054,13 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     }
     // the clipboard API needs a secure page and a permission that can be refused,
     // so the old way stands behind it rather than the button doing nothing
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(dietText).then(function () { m.textContent = 'Copied.'; }, byHand);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { m.textContent = 'Copied.'; }, byHand);
     else byHand();
+  }
+
+  var copyDietBtn = document.getElementById('copyDiet');
+  if (copyDietBtn) copyDietBtn.addEventListener('click', function () {
+    copyText(dietText, document.getElementById('copyDietMsg'));
   });
 
   // Each panel is drawn from the same two lists already in hand, so switching
@@ -4048,6 +4071,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     renderOverview();
     renderPeopleLists();
     renderDietary(allReplies);
+    renderSongs();
+    renderNotes();
     renderReplies(allReplies);
   }
 
@@ -4081,6 +4106,60 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       ]);
     })));
   }
+
+  // The songs box is free text, one per line, so the lines are what matter
+  // rather than the replies they arrived in: a band wants the list, not a
+  // hundred little boxes to read through. The same song asked for twice is
+  // one entry naming both guests, which also shows what is most wanted.
+  var songsText = '';
+  function renderSongs() {
+    var box = document.getElementById('songsList');
+    if (!box) return;
+    var groups = {}, asked = 0;
+    allReplies.forEach(function (r) {
+      var lines = String(r.songs || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (lines.length) asked++;
+      lines.forEach(function (line) {
+        var k = norm(line);
+        if (!k) return;
+        if (!groups[k]) groups[k] = { title: line, who: [] };
+        if (groups[k].who.indexOf(r.invitedAs) < 0) groups[k].who.push(r.invitedAs);
+      });
+    });
+    var keys = Object.keys(groups).sort(function (a, b) {
+      return groups[b].who.length - groups[a].who.length || groups[a].title.localeCompare(groups[b].title);
+    });
+    document.getElementById('tabNSongs').textContent = keys.length ? String(keys.length) : '';
+
+    var head = ['Song requests \u2014 Brina & Hugh, 31 July 2027',
+      keys.length + (keys.length === 1 ? ' song' : ' songs') + ' from ' + asked + (asked === 1 ? ' guest' : ' guests') + '.', ''];
+    nameList(box, keys.map(function (k) {
+      var g = groups[k];
+      head.push(g.title + (g.who.length > 1 ? ' (' + g.who.length + ')' : '') + ' \u2014 ' + g.who.join(', '));
+      return { name: g.title, note: (g.who.length > 1 ? g.who.length + ' guests: ' : '') + g.who.join(', ') };
+    }), 'Nobody has asked for a song yet.');
+    songsText = keys.length ? head.join('\n') : '';
+  }
+
+  function renderNotes() {
+    var box = document.getElementById('notesList');
+    if (!box) return;
+    var rows = allReplies.filter(function (r) { return String(r.comments || '').trim(); });
+    document.getElementById('tabNNotes').textContent = rows.length ? String(rows.length) : '';
+    box.textContent = '';
+    if (!rows.length) { box.appendChild(el('p', { cls: 'empty', text: 'Nobody has left a note yet.' })); return; }
+    rows.sort(function (a, b) { return String(b.updatedAt || '') < String(a.updatedAt || '') ? -1 : 1; }).forEach(function (r) {
+      box.appendChild(el('div', { cls: 'note-card' }, [
+        el('p', { cls: 'note-who', text: String(r.invitedAs || 'Guest') + ' \u00b7 ' + fmtDate(r.updatedAt || r.createdAt) }),
+        el('p', { cls: 'note-body', text: String(r.comments).trim() })
+      ]));
+    });
+  }
+
+  var copySongsBtn = document.getElementById('copySongs');
+  if (copySongsBtn) copySongsBtn.addEventListener('click', function () {
+    copyText(songsText, document.getElementById('copySongsMsg'));
+  });
 
   function renderOverview() {
     var all = everyone();
