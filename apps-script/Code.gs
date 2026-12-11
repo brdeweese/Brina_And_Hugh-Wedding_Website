@@ -83,7 +83,7 @@ function doPost(e) {
     }
     if (action === 'adminRemoveGuest') {
       requireAdmin(body.token);
-      return json({ ok: true, data: adminRemoveGuest(body.id) });
+      return json({ ok: true, data: adminRemoveGuest(body.id, body.withReplies) });
     }
     if (action === 'adminSaveInvite') {
       requireAdmin(body.token);
@@ -381,7 +381,13 @@ function inviteFolder() {
   return it.hasNext() ? it.next() : DriveApp.createFolder(INVITE_FOLDER);
 }
 
-function adminRemoveGuest(id) {
+/**
+ * Remove a guest. Their reply is a row of its own on another tab and is only
+ * taken when withReplies says so, since an invitation sometimes needs redoing
+ * without throwing away what the guest already told us. Left behind, though, a
+ * reply still counts toward the totals and the dietary list, so the page asks.
+ */
+function adminRemoveGuest(id, withReplies) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -390,7 +396,17 @@ function adminRemoveGuest(id) {
     tab.rows.forEach(function (r) { if (String(r.id) === String(id)) row = r; });
     if (!row) fail('That guest is no longer on the list.', 'not_found');
     tab.sheet.deleteRow(row._row);
-    return { removed: String(id) };
+
+    var replies = 0;
+    if (withReplies) {
+      var rt = readTab(TAB_REPLIES);
+      var hits = [];
+      rt.rows.forEach(function (r) { if (String(r.invite_id) === String(id)) hits.push(r); });
+      // bottom row first: deleting one shifts every row below it up by one
+      hits.sort(function (a, b) { return b._row - a._row; });
+      hits.forEach(function (r) { rt.sheet.deleteRow(r._row); replies++; });
+    }
+    return { removed: String(id), replies: replies };
   } finally {
     lock.releaseLock();
   }

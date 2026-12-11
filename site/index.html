@@ -3971,15 +3971,49 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     tb.textContent = '';
     if (!guests.length) { tb.appendChild(el('tr', null, [el('td', { colSpan: 3, cls: 'empty', text: 'No guests yet. Add the first invitation above.' })])); return; }
     guests.slice().sort(function (a, b) { return norm(a.name) < norm(b.name) ? -1 : 1; }).forEach(function (g) {
+      // A reply outlives the guest it belongs to unless it is taken too, and it
+      // goes on being counted in the totals and the dietary list, so where there
+      // is one the confirm step asks rather than assumes. Cancel is a button of
+      // its own: the armed state used to fall back on losing focus, which made it
+      // hard to tell a reset from a click that had not registered.
+      var hasReply = allReplies.some(function (r) { return String(r.inviteId) === String(g.id); });
+      var cell = el('td');
       var btn = el('button', { type: 'button', cls: 'rm', text: 'Remove' });
+
+      function go(withReplies, pressed) {
+        [].forEach.call(cell.querySelectorAll('button'), function (b) { b.disabled = true; });
+        pressed.textContent = 'Removing\u2026';
+        api('adminRemoveGuest', { token: adminToken, id: g.id, withReplies: !!withReplies })
+          .then(function () {
+            guests = guests.filter(function (x) { return x.id !== g.id; });
+            if (withReplies) allReplies = allReplies.filter(function (r) { return String(r.inviteId) !== String(g.id); });
+            renderAdmin();   // the counts and every list move with it
+          })
+          .catch(function (err) {
+            [].forEach.call(cell.querySelectorAll('button'), function (b) { b.disabled = false; });
+            pressed.textContent = 'Couldn\u2019t remove';
+          });
+      }
+      function rest() { cell.textContent = ''; cell.appendChild(inv); cell.appendChild(btn); }
+
       btn.addEventListener('click', function () {
-        if (!btn.classList.contains('confirm')) { btn.classList.add('confirm'); btn.textContent = 'Confirm remove'; return; }
-        btn.disabled = true;
-        api('adminRemoveGuest', { token: adminToken, id: g.id })
-          .then(function () { guests = guests.filter(function (x) { return x.id !== g.id; }); renderGuests(); })
-          .catch(function () { btn.disabled = false; btn.textContent = 'Couldn’t remove'; });
+        cell.textContent = '';
+        if (hasReply) {
+          var both = el('button', { type: 'button', cls: 'rm confirm', text: 'Remove with reply' });
+          both.addEventListener('click', function () { go(true, both); });
+          var only = el('button', { type: 'button', cls: 'rm', text: 'Keep reply' });
+          only.addEventListener('click', function () { go(false, only); });
+          cell.appendChild(both); cell.appendChild(only);
+        } else {
+          var yes = el('button', { type: 'button', cls: 'rm confirm', text: 'Confirm remove' });
+          yes.addEventListener('click', function () { go(false, yes); });
+          cell.appendChild(yes);
+        }
+        var no = el('button', { type: 'button', cls: 'rm', text: 'Cancel' });
+        no.addEventListener('click', rest);
+        cell.appendChild(no);
+        cell.firstChild.focus();
       });
-      btn.addEventListener('blur', function () { if (!btn.disabled) { btn.classList.remove('confirm'); btn.textContent = 'Remove'; } });
       var inv = el('button', { type: 'button', cls: 'rm', text: 'Invitation' });
       inv.addEventListener('click', function () {
         inv.disabled = true; inv.textContent = 'Making\u2026';
@@ -3991,7 +4025,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
           .then(function () { inv.disabled = false; inv.textContent = 'Invitation'; })
           .catch(function () { inv.disabled = false; inv.textContent = 'Downloaded only'; });
       });
-      tb.appendChild(el('tr', null, [el('td', { text: g.name }), el('td', { text: typeLabel(g) }), el('td', null, [inv, btn])]));
+      cell.appendChild(inv); cell.appendChild(btn);
+      tb.appendChild(el('tr', null, [el('td', { text: g.name }), el('td', { text: typeLabel(g) }), cell]));
     });
   }
   var lastSeen = '';
