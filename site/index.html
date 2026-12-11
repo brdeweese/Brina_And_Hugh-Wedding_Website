@@ -1966,9 +1966,19 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
      here, and the keyboard cannot change the width, so nothing moves. */
   .envelope { width: min(700px, calc(100vw - 52px)); }
 
-  /* matched to what the keyboard leaves visible, from the visual viewport */
-  .overlay.typing { height: var(--vv-h, 100%); top: var(--vv-top, 0px); bottom: auto; }
 
+  /* The cursor sits on the printed rule rather than straddling it. The rule is
+     drawn into the artwork 63.27% of the way down the card, measured off
+     design-05.jpg by scanning its rows for the run of ink. The field used to be
+     a 2.2rem box with the text floating in the middle of it, which put the
+     caret about 5px low, crossing the rule instead of resting on it.
+
+     line-height fixes the caret to the text rather than to the box, so the box
+     can stay 2.4rem and keep a 44px target to tap while the caret is only the
+     height of the letters. top is then what lands it: at 49.5% the foot of the
+     caret comes within a tenth of a pixel of the rule. */
+  .pw-form { top: 49.5%; }
+  .pw-form input { height: 2.4rem; line-height: 1.3; }
   /* The card is left exactly as the opening left it. It already comes forward
      to 1.15 when it settles out of the pocket, and a second move on tapping
      the line was one more thing shifting under your thumb for no gain. */
@@ -3117,14 +3127,15 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     }, T(1000));
   }
   var touchy = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  // keep the envelope in the part of the screen that's visible, above a phone's keyboard
-  var vv = window.visualViewport;
-  function fitOverlay() {
-    if (!vv) return;
-    root.style.setProperty('--vvh', vv.height + 'px');
-    root.style.setProperty('--vvt', vv.offsetTop + 'px');
-  }
-  if (vv) { fitOverlay(); vv.addEventListener('resize', fitOverlay); vv.addEventListener('scroll', fitOverlay); }
+  // Nothing keeps the envelope clear of the keyboard any more, and nothing
+  // needs to: the printed line lands around 398px down a 812pt screen, well
+  // above the ~476px a keyboard leaves. What used to sit here set --vvh and
+  // --vvt on the root element on every visual-viewport resize and scroll. The
+  // CSS that read them went with the wildflowers rebuild, so the pair were
+  // being written for nobody, and writing a custom property on the root
+  // invalidates style for the whole document. The keyboard animation fires
+  // that scroll event many times a second, which is what made the page judder
+  // as the line was tapped.
   var pwForm = document.getElementById('pwForm');
   var pwInput = document.getElementById('pwInput');
   var pwMsg = document.getElementById('pwMsg');
@@ -3147,35 +3158,6 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     }, T(4000));
   pwInput.addEventListener('input', function () { if (pwMsg.textContent === 'Tap the line to type the password') pwMsg.textContent = ''; });
 
-  // Fixed means fixed to the window, and a phone does not shorten the window
-  // for its keyboard: the overlay kept its full height, the keys covered the
-  // lower half of it, and the page scrolled inside to compensate. While the
-  // field has focus the overlay is matched to the part still visible, which
-  // the visual viewport reports, and kept in step as that part moves.
-  (function () {
-    var vv = window.visualViewport;
-    if (!vv) return;
-    var phone = window.matchMedia('(max-width: 700px)');
-    function sync() {
-      overlay.style.setProperty('--vv-h', vv.height + 'px');
-      overlay.style.setProperty('--vv-top', vv.offsetTop + 'px');
-    }
-    function stop() {
-      overlay.classList.remove('typing');
-      overlay.style.removeProperty('--vv-h');
-      overlay.style.removeProperty('--vv-top');
-      vv.removeEventListener('resize', sync);
-      vv.removeEventListener('scroll', sync);
-    }
-    pwInput.addEventListener('focus', function () {
-      if (!phone.matches) return;
-      sync();
-      overlay.classList.add('typing');
-      vv.addEventListener('resize', sync);
-      vv.addEventListener('scroll', sync);
-    });
-    pwInput.addEventListener('blur', stop);
-  })();
   }
   env.addEventListener('click', function (e) {
     if (e.target.closest('.pw-form')) return;
