@@ -3185,7 +3185,16 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     var v = pwInput.value.trim().toUpperCase();
     pwForm.classList.remove('wrong');
     if (!v) { pwMsg.textContent = 'Type the password, then press Enter.'; pwInput.focus(); return; }
-    var check = (window.crypto && crypto.subtle) ? sha256(v) : Promise.resolve(v === atob('QkgyMDI3') ? PW_HASH : '');
+    // The password used to sit here in plain sight, base64 of it anyway, as a
+    // fallback for browsers with no crypto.subtle. Every browser has had it on
+    // a secure page for years, and GitHub Pages serves this over https only, so
+    // the fallback was dead weight that published the password. Gone. If a
+    // browser somehow lacks it, say so rather than leaving the form silent.
+    if (!(window.crypto && crypto.subtle)) {
+      pwMsg.textContent = 'This browser can’t open the invitation. Please try another.';
+      return;
+    }
+    var check = sha256(v);
     check.then(function (h) {
       if (h === PW_HASH) {
         try { sessionStorage.setItem('bh-in', '1'); } catch (e2) {}
