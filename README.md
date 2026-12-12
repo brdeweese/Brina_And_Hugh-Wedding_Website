@@ -24,7 +24,7 @@ One page, plain HTML, published to GitHub Pages straight from the
   add songs and a note. They can come back and change it until 31 March 2027, and
   download a keepsake RSVP card as a picture.
 - **Guest list (just you).** Add `?admin` to the address, for example
-  <https://brugh.ie/?admin#rsvp>, and
+  <https://brugh.ie/?admin>, and
   enter your passcode. You can add and remove invitations and read every reply.
   The switch in the bottom-left corner shows you the page as a guest sees it.
 

@@ -3121,8 +3121,21 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       // Landing anywhere else left the guest mid-site, and playFromStart() below
       // declines to run when the current view is not home, so the film would not
       // have played at all.
-      if (location.hash && location.hash !== '#home') {
-        history.replaceState(null, '', location.pathname + location.search + '#home');
+      //
+      // The one exception is us. ?admin is Brina or Hugh coming to the guest
+      // list, and sending them to the home page to click through to RSVP every
+      // time is why the address needed a #rsvp bolted onto it. That did not even
+      // work on a cold visit: this reset threw the hash away before showView ever
+      // saw it, so the only thing that ever got them there was the click. Now
+      // ?admin keeps its destination on its own, and the film simply waits:
+      // playFromStart holds it and the next trip to Home plays it from the top.
+      //
+      // Read from the address rather than the wantsAdmin flag further down, so
+      // this cannot quietly break if the two are ever moved apart.
+      var toAdmin = /[?&]admin\b/.test(location.search);
+      var wantHash = toAdmin ? '#rsvp' : '#home';
+      if (location.hash !== wantHash) {
+        history.replaceState(null, '', location.pathname + location.search + wantHash);
       }
       showView();
       // the video starts moving as the fog lifts, so it never sits still behind the clearing mist
