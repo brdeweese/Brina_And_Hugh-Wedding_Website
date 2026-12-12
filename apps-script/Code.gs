@@ -58,6 +58,54 @@ var DIETS = ['No dietary requirements', 'Vegetarian', 'Vegan', 'Pescatarian', 'G
 var DEADLINE = new Date('2027-04-01T00:00:00+01:00');
 
 // ---------------------------------------------------------------------------
+// Guessing limits
+// ---------------------------------------------------------------------------
+//
+// The passcode is the only thing standing in front of the guest list, and the
+// web app URL is public by necessity, so without a limit anyone could sit and
+// try codes until one worked. The name lookup needs the same: it takes no
+// passcode at all, because a guest has to be able to use it, so throwing names
+// at it is otherwise free.
+//
+// Apps Script is not told who is knocking, so a count cannot be kept per
+// visitor and these are shared by everyone. That decides the numbers: the
+// guest allowance is set high enough that real people fumbling a spelling will
+// never reach it, since reaching it would stop other guests replying.
+//
+// The counts live in the script cache, which Google may drop early. That makes
+// this best effort rather than a guarantee, which is the right weight for it:
+// a long ADMIN_TOKEN is what actually closes the door, and this is the bolt.
+
+var ADMIN_TRIES = 6;                  // wrong passcodes before the admin door closes
+var ADMIN_WINDOW_MS = 15 * 60 * 1000; // and how long it stays closed
+var GUEST_TRIES = 40;                 // unknown names before the lookup pauses
+var GUEST_WINDOW_MS = 10 * 60 * 1000;
+var KEY_ADMIN = 'fails_admin';
+var KEY_GUEST = 'fails_guest';
+
+/** Failures so far in the current window. The window starts at the first one. */
+function readFails(key, windowMs) {
+  var fresh = { n: 0, since: Date.now() };
+  var raw = CacheService.getScriptCache().get(key);
+  if (!raw) return fresh;
+  var rec;
+  try { rec = JSON.parse(raw); } catch (err) { return fresh; }
+  if (!rec || typeof rec.n !== 'number' || typeof rec.since !== 'number') return fresh;
+  if (Date.now() - rec.since > windowMs) return fresh;   // the window has passed
+  return rec;
+}
+
+function noteFail(key, windowMs) {
+  var rec = readFails(key, windowMs);
+  rec.n++;
+  CacheService.getScriptCache().put(key, JSON.stringify(rec), Math.ceil(windowMs / 1000) + 60);
+}
+
+function clearFails(key) {
+  CacheService.getScriptCache().remove(key);
+}
+
+// ---------------------------------------------------------------------------
 // Web app entry points
 // ---------------------------------------------------------------------------
 
@@ -187,9 +235,16 @@ function matchGuest(rows, name) {
 }
 
 function requireAdmin(token) {
+  if (readFails(KEY_ADMIN, ADMIN_WINDOW_MS).n >= ADMIN_TRIES) {
+    fail('Too many wrong passcodes. Please wait 15 minutes and try again.', 'locked');
+  }
   var real = PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN');
   if (!real) fail('Set ADMIN_TOKEN in the Apps Script project settings first.', 'no_token');
-  if (String(token || '') !== real) fail('That passcode isn\u2019t right.', 'bad_token');
+  if (String(token || '') !== real) {
+    noteFail(KEY_ADMIN, ADMIN_WINDOW_MS);
+    fail('That passcode isn\u2019t right.', 'bad_token');
+  }
+  clearFails(KEY_ADMIN);   // the right passcode wipes the slate
 }
 
 // ---------------------------------------------------------------------------
@@ -198,8 +253,16 @@ function requireAdmin(token) {
 
 /** A guest types their name. Returns their invitation and any earlier reply, or a not_found error. */
 function findGuest(name) {
+  if (readFails(KEY_GUEST, GUEST_WINDOW_MS).n >= GUEST_TRIES) {
+    fail('Too many tries just now. Please wait a few minutes and try again.', 'locked');
+  }
   var hit = matchGuest(readTab(TAB_GUESTS).rows, name);
-  if (!hit) fail('We couldn\u2019t find that name on the guest list. Please type it as it appears on your invitation.', 'not_found');
+  if (!hit) {
+    // A found name does not wipe the count. Otherwise one name known to be on
+    // the list could be used to reset the allowance between every guess.
+    noteFail(KEY_GUEST, GUEST_WINDOW_MS);
+    fail('We couldn\u2019t find that name on the guest list. Please type it as it appears on your invitation.', 'not_found');
+  }
   var g = guestOut(hit.row);
   var reply = null;
   readTab(TAB_REPLIES).rows.forEach(function (r) { if (String(r.invite_id) === g.id) reply = replyOut(r); });
