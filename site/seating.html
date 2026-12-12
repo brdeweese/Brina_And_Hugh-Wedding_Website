@@ -434,7 +434,8 @@ button{cursor:pointer;background:none;border:none;padding:0}
       try { sessionStorage.setItem(TKEY, token); } catch (e) {}
       document.getElementById('gate').hidden = true;
       document.getElementById('app').hidden = false;
-    }, function (err) { token = ''; throw err; });
+      startPolling();
+    }, function (err) { token = ''; stopPolling(); throw err; });
   }
 
   document.getElementById('btnOut').addEventListener('click', function () {
@@ -830,11 +831,24 @@ button{cursor:pointer;background:none;border:none;padding:0}
    * a real cost for an answer that rarely changes.
    */
   var POLL_MS = 20000;
+  var pollT = null;
+  function startPolling() { if (!pollT) pollT = setInterval(poll, POLL_MS); }
+  function stopPolling() { if (pollT) { clearInterval(pollT); pollT = null; } }
   function poll() {
-    if (document.hidden || saving || pending.length) return;
+    // There is nothing to ask about until she is in, and asking anyway was far
+    // worse than useless. An empty passcode counts as a wrong passcode, and
+    // six wrong ones shut the admin side for fifteen minutes, for her and for
+    // Hugh and for the guest list too. A tab left sitting on the passcode
+    // screen therefore spent the whole allowance in two minutes and then went
+    // on spending it, so the lock never lifted.
+    if (!token || document.hidden || saving || pending.length) return;
     api('adminPlanRev', { token: token }).then(function (d) {
       if ((Number(d.rev) || 0) !== planRev) pullIn();
-    }, function () {});
+    }, function () {
+      // A question that came back refused is not one to keep asking on a
+      // timer. Whatever is wrong, asking every twenty seconds makes it worse.
+      stopPolling();
+    });
   }
   function pullIn() {
     if (saving || pending.length) return;   // it moved again while we asked
@@ -843,7 +857,6 @@ button{cursor:pointer;background:none;border:none;padding:0}
       toast('The plan was changed on the other computer. This is the latest.');
     }, function () {});
   }
-  setInterval(poll, POLL_MS);
   // Coming back to the tab is exactly when the plan is most likely to be stale.
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
 
@@ -1143,8 +1156,10 @@ button{cursor:pointer;background:none;border:none;padding:0}
     load().then(function () {
       document.getElementById('gate').hidden = true;
       document.getElementById('app').hidden = false;
+      startPolling();
     }, function () {
       token = '';
+      stopPolling();
       try { sessionStorage.removeItem(TKEY); } catch (e) {}
       document.getElementById('pass').focus();
     });

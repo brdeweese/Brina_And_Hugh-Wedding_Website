@@ -271,16 +271,27 @@ function matchGuest(rows, name) {
 }
 
 function requireAdmin(token) {
+  var real = PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN');
+  if (!real) fail('Set ADMIN_TOKEN in the Apps Script project settings first.', 'no_token');
+
+  // The right passcode is checked before the lockout rather than after it.
+  //
+  // Wrong guesses are still capped at six a quarter hour, so this is no help
+  // whatever to anyone guessing. What it stops is her being shut out of her
+  // own guest list by whatever spent the allowance, which the first time it
+  // happened was the seating page itself, asking a question every twenty
+  // seconds with no passcode in it while nobody had signed in. The counter is
+  // shared, so that shut the guest list too, and a correct passcode could not
+  // clear it because it was never reached.
+  if (String(token || '') === real) {
+    clearFails(KEY_ADMIN);   // the right passcode wipes the slate
+    return;
+  }
   if (readFails(KEY_ADMIN, ADMIN_WINDOW_MS).n >= ADMIN_TRIES) {
     fail('Too many wrong passcodes. Please wait 15 minutes and try again.', 'locked');
   }
-  var real = PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN');
-  if (!real) fail('Set ADMIN_TOKEN in the Apps Script project settings first.', 'no_token');
-  if (String(token || '') !== real) {
-    noteFail(KEY_ADMIN, ADMIN_WINDOW_MS);
-    fail('That passcode isn\u2019t right.', 'bad_token');
-  }
-  clearFails(KEY_ADMIN);   // the right passcode wipes the slate
+  noteFail(KEY_ADMIN, ADMIN_WINDOW_MS);
+  fail('That passcode isn\u2019t right.', 'bad_token');
 }
 
 // ---------------------------------------------------------------------------
