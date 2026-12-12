@@ -2024,10 +2024,12 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 
 /* ---------- the way through to the seating plan ---------- */
 .plan-link {
-  color: var(--brass); border-bottom: 1px solid rgba(201,168,108,.5);
-  text-decoration: none; padding-bottom: 1px;
+  display: inline-block; color: var(--brass); text-decoration: none;
+  border: 1px solid rgba(201,168,108,.5); border-radius: 999px;
+  padding: .4rem 1rem; min-height: 36px; line-height: 1.6;
+  font-family: var(--f-caps); letter-spacing: .1em; font-size: .9rem;
 }
-.plan-link:hover { color: var(--ivory); border-bottom-color: var(--ivory); }
+.plan-link:hover { color: var(--ivory); border-color: var(--ivory); background: rgba(201,168,108,.14); }
 </style>
 <script src="config.js"></script>
 </head>
@@ -2494,7 +2496,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
           <!-- The seating plan is a page of its own rather than another tab here,
                so it needs a door. It asks for the same passcode again, because a
                new tab starts with nothing carried over. -->
-          <p class="admin-note"><a class="plan-link" href="seating">Open the seating plan</a> to put people at tables and print it for the venue.</p>
+          <p class="admin-note" style="margin-top:.6rem"><a class="plan-link" href="seating">Seating plan</a></p>
 
           <div class="admin-tabs" role="tablist" aria-label="Guest list sections">
             <button class="admin-tab" type="button" role="tab" id="atab-overview" data-panel="overview" aria-controls="apanel-overview" aria-selected="false" tabindex="-1">Overview</button>
@@ -3137,10 +3139,14 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   var autoTimer = null, finished = false;
   root.classList.add('sealed');
 
-  function finish() {
+  // `instant` is only ever true when called straight from code. The Skip
+  // button hands this an Event, which is truthy, so the test is for true
+  // itself rather than for anything truthy.
+  function finish(instant) {
     if (finished) return;
     finished = true;
     clearTimeout(autoTimer);
+    var fade = instant === true ? 0 : T(1000);
     overlay.classList.add('washing');
     setTimeout(function () {
       // Whatever hash the link carried, the invitation opens onto the home page.
@@ -3173,8 +3179,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
       replay.hidden = false;
       var h = document.getElementById('top');
       if (h && !h.closest('[hidden]')) h.focus({ preventScroll: true });
-      setTimeout(function () { overlay.hidden = true; window.scrollTo(0, 0); }, T(1400));
-    }, T(1000));
+      setTimeout(function () { overlay.hidden = true; window.scrollTo(0, 0); }, instant === true ? 0 : T(1400));
+    }, fade);
   }
   var touchy = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   // Nothing keeps the envelope clear of the keyboard any more, and nothing
@@ -3248,6 +3254,20 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
     });
   });
   skip.addEventListener('click', finish);
+
+  // ?admin is one of us going to the guest list, and the envelope is a thing
+  // for a guest to open once. Opening it and typing the password before every
+  // look at the list is a toll charged to the only two people who never needed
+  // telling what was inside it.
+  //
+  // The gate that matters is on the far side of this and is untouched: eight
+  // digits, six wrong tries a quarter hour. This password guards nothing a
+  // visitor could not already read straight off the published files, which is
+  // why letting ?admin past it costs nothing worth keeping.
+  if (/[?&]admin\b/.test(location.search)) {
+    try { sessionStorage.setItem('bh-in', '1'); } catch (e) {}
+    finish(true);
+  }
   enterBtn.addEventListener('click', function () { pwForm.requestSubmit ? pwForm.requestSubmit() : pwForm.dispatchEvent(new Event('submit', { cancelable: true })); });
 
   
