@@ -393,10 +393,31 @@ function checkNotify() {
 // Admin actions (need ADMIN_TOKEN)
 // ---------------------------------------------------------------------------
 
+/**
+ * The replies whose invitation is still on the guest list.
+ *
+ * Removing a guest offers to keep their reply, and the kept row then sits in
+ * the sheet with nothing left to attach it to. It was still being counted:
+ * the totals, the dietary tallies and the comments all read every row in the
+ * tab, so a deleted guest went on being a person coming to the wedding.
+ * Someone who is not invited is not attending, whatever an old row says.
+ *
+ * The row itself is left exactly where it is, because keeping it was the
+ * whole point of the button that kept it. It simply stops counting.
+ */
+function liveReplies(guestRows) {
+  var live = {};
+  guestRows.forEach(function (g) { live[String(g.id)] = true; });
+  return readTab(TAB_REPLIES).rows
+    .filter(function (r) { return live[String(r.invite_id)]; })
+    .map(replyOut);
+}
+
 function adminList() {
+  var guests = readTab(TAB_GUESTS).rows;
   return {
-    guests: readTab(TAB_GUESTS).rows.map(guestOut),
-    replies: readTab(TAB_REPLIES).rows.map(replyOut),
+    guests: guests.map(guestOut),
+    replies: liveReplies(guests),
   };
 }
 
@@ -506,9 +527,10 @@ function adminRemoveGuest(id, withReplies) {
  */
 function adminSeating() {
   var stored = readPlan();
+  var guests = readTab(TAB_GUESTS).rows;
   return {
-    guests: readTab(TAB_GUESTS).rows.map(guestOut),
-    replies: readTab(TAB_REPLIES).rows.map(replyOut),
+    guests: guests.map(guestOut),
+    replies: liveReplies(guests),
     plan: stored.plan,
     planUpdatedAt: stored.updatedAt,
   };

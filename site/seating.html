@@ -551,6 +551,10 @@ button{cursor:pointer;background:none;border:none;padding:0}
     var live = {};
     people.forEach(function (p) { live[p.inviteId] = true; });
     plan.unlinked = plan.unlinked.filter(function (id) { return live[id]; });
+    // Emptying a chair above leaves a hole where that person sat. People pack
+    // from seat one round everywhere else on this page, so close it; repack
+    // reads `unlinked`, which is why it runs after that list is pruned.
+    plan.tables.forEach(repack);
   }
 
   // --------------------------------------------------------- groups of two
