@@ -1950,6 +1950,12 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 .n-name { color: var(--forest); }
 .n-note { color: var(--ink-soft); font-style: italic; font-size: .95em; }
 @media (max-width: 560px) { .admin-tab { padding: .7rem .55rem; letter-spacing: .1em; font-size: .82rem; } .stat-n { font-size: 1.8rem; } }
+/* Only two numbers here and both are short, so they sit side by side rather
+   than stacking the way the overview's three do, which would push the guest
+   list itself off the bottom of a phone. */
+@media (max-width: 560px) {
+  #apanel-list .stat { flex: 1 1 0; min-width: 0; padding: .8rem .7rem; }
+}
 /* notes are somebody talking to you, so they keep their line breaks and sit in
    their own card rather than being squeezed onto one line like a name */
 .notes-list { display: flex; flex-direction: column; gap: .9rem; }
@@ -2530,6 +2536,11 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
             <button class="send" type="submit">Add to guest list</button>
             <p class="admin-msg" id="guestMsg" role="status" aria-live="polite"></p>
           </form>
+          <div class="stat-row">
+            <div class="stat"><span class="stat-n" id="statPeople">0</span><span class="stat-l">People invited</span></div>
+            <div class="stat"><span class="stat-n" id="statInvites">0</span><span class="stat-l">Invitations</span></div>
+          </div>
+          <p class="admin-note" id="inviteBreak"></p>
           <div class="table-wrap">
             <table class="admin-table">
               <thead><tr><th scope="col">Guest</th><th scope="col">Invitation</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
@@ -4013,6 +4024,20 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   }
   function renderGuests() {
     if (!adminStarted || adminEl.hidden) return;
+
+    // Heads, not invitations: a couple is two people and a plus one is two,
+    // even before we know the guest's name. seatsOf is the same count the
+    // overview uses for who is still to reply, so the two tabs cannot drift.
+    var people = guests.reduce(function (a, g) { return a + seatsOf(g); }, 0);
+    document.getElementById('statPeople').textContent = people;
+    document.getElementById('statInvites').textContent = guests.length;
+    var plusOnes = guests.filter(function (g) { return g.type === 'plus_one'; }).length;
+    var couples = guests.filter(function (g) { return g.type === 'couple'; }).length;
+    var parts = [];
+    if (couples) parts.push(couples + (couples === 1 ? ' couple' : ' couples'));
+    if (plusOnes) parts.push(plusOnes + (plusOnes === 1 ? ' plus one' : ' plus ones'));
+    document.getElementById('inviteBreak').textContent = parts.length ? 'Including ' + parts.join(' and ') + '.' : '';
+
     var tb = document.getElementById('guestRows');
     tb.textContent = '';
     if (!guests.length) { tb.appendChild(el('tr', null, [el('td', { colSpan: 3, cls: 'empty', text: 'No guests yet. Add the first invitation above.' })])); return; }
