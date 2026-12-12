@@ -2006,6 +2006,28 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
   .view { animation: viewIn .38s ease both; }
   @keyframes viewIn { from { opacity: 0 } to { opacity: 1 } }
 }
+
+/* ---------- has the invitation gone out ---------- */
+/* The date sits beside the box rather than in a column of its own: it is there
+   to be glanced at, and a fourth column of dates would crowd the table on a
+   laptop for the sake of something only read once per guest. */
+.sent-cell { white-space: nowrap; }
+.sent-box {
+  width: 20px; height: 20px; margin: 0; vertical-align: -3px;
+  accent-color: var(--brass); cursor: pointer;
+}
+.sent-box:disabled { cursor: default; opacity: .5; }
+.sent-when {
+  font-family: var(--f-caps); font-size: .78rem; letter-spacing: .08em;
+  color: var(--brass); margin-left: .5rem;
+}
+
+/* ---------- the way through to the seating plan ---------- */
+.plan-link {
+  color: var(--brass); border-bottom: 1px solid rgba(201,168,108,.5);
+  text-decoration: none; padding-bottom: 1px;
+}
+.plan-link:hover { color: var(--ivory); border-bottom-color: var(--ivory); }
 </style>
 <script src="config.js"></script>
 </head>
@@ -2469,6 +2491,10 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 <section class="admin" id="admin" hidden aria-labelledby="admin-h">
           <h3 id="admin-h">Guest list</h3>
           <p class="admin-note">Only you can see this section. Use the switch in the bottom-left corner to see the page as a guest would.</p>
+          <!-- The seating plan is a page of its own rather than another tab here,
+               so it needs a door. It asks for the same passcode again, because a
+               new tab starts with nothing carried over. -->
+          <p class="admin-note"><a class="plan-link" href="seating.html">Open the seating plan</a> to put people at tables and print it for the venue.</p>
 
           <div class="admin-tabs" role="tablist" aria-label="Guest list sections">
             <button class="admin-tab" type="button" role="tab" id="atab-overview" data-panel="overview" aria-controls="apanel-overview" aria-selected="false" tabindex="-1">Overview</button>
@@ -2543,8 +2569,8 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
           <p class="admin-note" id="inviteBreak"></p>
           <div class="table-wrap">
             <table class="admin-table">
-              <thead><tr><th scope="col">Guest</th><th scope="col">Invitation</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-              <tbody id="guestRows"><tr><td colspan="3" class="empty">No guests yet. Add the first invitation above.</td></tr></tbody>
+              <thead><tr><th scope="col">Guest</th><th scope="col">Invitation</th><th scope="col">Sent</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody id="guestRows"><tr><td colspan="4" class="empty">No guests yet. Add the first invitation above.</td></tr></tbody>
             </table>
           </div>
           </div>
@@ -4062,7 +4088,7 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
 
     var tb = document.getElementById('guestRows');
     tb.textContent = '';
-    if (!guests.length) { tb.appendChild(el('tr', null, [el('td', { colSpan: 3, cls: 'empty', text: 'No guests yet. Add the first invitation above.' })])); return; }
+    if (!guests.length) { tb.appendChild(el('tr', null, [el('td', { colSpan: 4, cls: 'empty', text: 'No guests yet. Add the first invitation above.' })])); return; }
     guests.slice().sort(function (a, b) { return norm(a.name) < norm(b.name) ? -1 : 1; }).forEach(function (g) {
       // A reply outlives the guest it belongs to unless it is taken too, and it
       // goes on being counted in the totals and the dietary list, so where there
@@ -4119,8 +4145,49 @@ footer .foot-count .cd-num { font-size: 1.7rem; color: #173D24; }
           .catch(function () { inv.disabled = false; inv.textContent = 'Downloaded only'; });
       });
       cell.appendChild(inv); cell.appendChild(btn);
-      tb.appendChild(el('tr', null, [el('td', { text: g.name }), el('td', { text: typeLabel(g) }), cell]));
+      tb.appendChild(el('tr', null, [el('td', { text: g.name }), el('td', { text: typeLabel(g) }), sentCell(g), cell]));
     });
+  }
+
+  /**
+   * Whether the invitation has been handed over. The sheet keeps the date
+   * rather than a yes or no, so the row can also say how long someone has had
+   * it, which is the question being asked when replies are being chased. The
+   * box shows the day beside it and nothing else needs reading.
+   *
+   * The tick is put back if the save fails. A box that stays ticked when
+   * nothing was recorded is worse than no box at all, because the next look at
+   * this list would say an invitation had gone out when it had not.
+   */
+  function sentCell(g) {
+    var td = el('td', { cls: 'sent-cell' });
+    var box = el('input', { type: 'checkbox', cls: 'sent-box', checked: !!g.sentAt });
+    box.setAttribute('aria-label', 'Invitation sent to ' + g.name);
+    var when = el('span', { cls: 'sent-when', text: g.sentAt ? sentDay(g.sentAt) : '' });
+    box.addEventListener('change', function () {
+      var want = box.checked;
+      box.disabled = true;
+      when.textContent = '\u2026';
+      api('adminSetSent', { token: adminToken, id: g.id, sent: want })
+        .then(function (row) {
+          g.sentAt = (row && row.sentAt) || '';
+          box.checked = !!g.sentAt;
+          when.textContent = g.sentAt ? sentDay(g.sentAt) : '';
+          box.disabled = false;
+        })
+        .catch(function () {
+          box.checked = !want;
+          when.textContent = 'not saved';
+          box.disabled = false;
+        });
+    });
+    td.appendChild(box); td.appendChild(when);
+    return td;
+  }
+  function sentDay(iso) {
+    var d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   }
   var lastSeen = '';
   try { lastSeen = localStorage.getItem('bh-replies-seen') || ''; localStorage.setItem('bh-replies-seen', new Date().toISOString()); } catch (e) {}

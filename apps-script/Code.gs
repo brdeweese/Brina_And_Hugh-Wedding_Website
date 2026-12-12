@@ -36,7 +36,17 @@ var TAB_GUESTS = 'Guests';
 var INVITE_FOLDER = 'Wedding Website Invites';
 var TAB_REPLIES = 'Replies';
 
-var GUEST_HEADERS = ['id', 'name', 'type', 'partner', 'added_at', 'invite_url'];
+// The seating plan gets its own tab, holding the whole plan as JSON in one row,
+// because it is a single picture rather than a list: the tables, their size, and
+// who sits in each seat. A row per seat would read worse and edit worse, and the
+// whole plan is only a few kilobytes.
+var TAB_PLAN = 'Seating';
+
+// sent_at holds the date an invitation was handed over rather than a yes or no.
+// A tick would answer 'has it gone out'; the date also answers 'how long have
+// they had it', which is the question being asked in March.
+var GUEST_HEADERS = ['id', 'name', 'type', 'partner', 'added_at', 'invite_url', 'sent_at'];
+var PLAN_HEADERS = ['plan_json', 'updated_at'];
 var REPLY_HEADERS = [
   'invite_id',
   'invited_as',
@@ -137,6 +147,18 @@ function doPost(e) {
       requireAdmin(body.token);
       return json({ ok: true, data: adminSaveInvite(body) });
     }
+    if (action === 'adminSetSent') {
+      requireAdmin(body.token);
+      return json({ ok: true, data: adminSetSent(body) });
+    }
+    if (action === 'adminSeating') {
+      requireAdmin(body.token);
+      return json({ ok: true, data: adminSeating() });
+    }
+    if (action === 'adminSavePlan') {
+      requireAdmin(body.token);
+      return json({ ok: true, data: adminSavePlan(body) });
+    }
 
     return json({ ok: false, error: 'Unknown action.' });
   } catch (err) {
@@ -207,7 +229,7 @@ function parseJson(s, fallback) {
 }
 
 function guestOut(r) {
-  return { id: String(r.id), name: String(r.name), type: String(r.type || 'single'), partner: String(r.partner || '') };
+  return { id: String(r.id), name: String(r.name), type: String(r.type || 'single'), partner: String(r.partner || ''), sentAt: String(r.sent_at || '') };
 }
 
 function replyOut(r) {
@@ -475,13 +497,92 @@ function adminRemoveGuest(id, withReplies) {
   }
 }
 
+
+/**
+ * Everything the seating page needs, in one request: the guest list, the
+ * replies that say who is actually coming, and the plan itself. Three round
+ * trips to a script that redirects on every POST is slow enough to see, and
+ * the page cannot draw anything useful until it has all three anyway.
+ */
+function adminSeating() {
+  var stored = readPlan();
+  return {
+    guests: readTab(TAB_GUESTS).rows.map(guestOut),
+    replies: readTab(TAB_REPLIES).rows.map(replyOut),
+    plan: stored.plan,
+    planUpdatedAt: stored.updatedAt,
+  };
+}
+
+/** The plan as stored, or nulls when nobody has made one yet. */
+function readPlan() {
+  var row = readTab(TAB_PLAN).rows[0];
+  if (!row) return { plan: null, updatedAt: '' };
+  return { plan: parseJson(row.plan_json, null), updatedAt: String(row.updated_at || '') };
+}
+
+function adminSavePlan(body) {
+  var text = JSON.stringify(body.plan || {});
+  // A sheet cell holds 50,000 characters. The plan is a few kilobytes, so this
+  // only ever trips if something has gone wrong, and it is better to say so
+  // than to write a row the sheet will silently cut in half.
+  if (text.length > 45000) fail('The seating plan is too large to save.', 'too_big');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var tab = readTab(TAB_PLAN);
+    var row = tab.rows[0];
+    var stored = row ? String(row.updated_at || '') : '';
+    // Two people may have the plan open at once. A save is allowed only when it
+    // was built on what is already in the sheet. Without this the second person
+    // to press save quietly undoes the first one's work, and neither of them
+    // sees it happen.
+    if (body.base !== undefined && String(body.base || '') !== stored) {
+      fail('The plan was changed somewhere else. Reload the page to pick those changes up first.', 'conflict');
+    }
+    var now = new Date().toISOString();
+    writeRow(tab, row ? row._row : null, { plan_json: text, updated_at: now });
+    return { updatedAt: now };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Records that an invitation has gone out, or takes the mark back off. The
+ * value kept is the day rather than a timestamp: nobody needs the minute an
+ * invitation was handed to someone, and a date reads plainly in the sheet.
+ */
+function adminSetSent(body) {
+  var id = String(body.id || '');
+  if (!id) fail('Which invitation?', 'bad_request');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var tab = readTab(TAB_GUESTS);
+    if (tab.headers.indexOf('sent_at') < 0) {
+      fail('The guest list has no sent_at column yet. Run setupSheet once from the Apps Script editor.', 'not_setup');
+    }
+    var row = null;
+    tab.rows.forEach(function (r) { if (String(r.id) === id) row = r; });
+    if (!row) fail('That invitation is no longer on the guest list.', 'not_found');
+    row.sent_at = body.sent ? new Date().toISOString().slice(0, 10) : '';
+    writeRow(tab, row._row, row);
+    return guestOut(row);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // ---------------------------------------------------------------------------
 // One-off setup: run this from the Apps Script editor
 // ---------------------------------------------------------------------------
 
 function setupSheet() {
   var book = SpreadsheetApp.getActiveSpreadsheet();
-  [[TAB_GUESTS, GUEST_HEADERS], [TAB_REPLIES, REPLY_HEADERS]].forEach(function (t) {
+  [[TAB_GUESTS, GUEST_HEADERS], [TAB_REPLIES, REPLY_HEADERS], [TAB_PLAN, PLAN_HEADERS]].forEach(function (t) {
     var s = book.getSheetByName(t[0]) || book.insertSheet(t[0]);
     var lastCol = s.getLastColumn();
     var have = lastCol ? s.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
@@ -492,5 +593,5 @@ function setupSheet() {
   });
   var blank = book.getSheetByName('Sheet1');
   if (blank && blank.getLastRow() === 0 && book.getSheets().length > 2) book.deleteSheet(blank);
-  Logger.log('Guests and Replies tabs are ready.');
+  Logger.log('Guests, Replies and Seating tabs are ready.');
 }

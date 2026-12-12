@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Seating &middot; Brina &amp; Hugh</title>
+<link rel="icon" href="img/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* ===========================================================================
+   The seating plan.
+
+   A page of its own rather than another tab inside index.html. That page's
+   stylesheet and this one share fifteen class names, --ink among them, and a
+   separate document makes that whole class of collision impossible. It also
+   keeps eighty kilobytes off the page every guest downloads, none of which
+   they could use.
+
+   Nothing about the guest list is written into this file. It is a public
+   static file like the rest of the site, so the names arrive from the script
+   behind the admin passcode, and never from here.
+   =========================================================================== */
+
+:root{
+  /* the site's own palette, taken from the values that win in its stylesheet */
+  --forest:#173D24; --moss:#2B5A38; --muted:#3f5646;
+  --sage:#899B83; --sage-deep:#56694F;
+  --champagne:#DCC49F; --petal:#E9DCC4;
+  --cream:#f6efe2; --cream-2:#efe5d3; --paper:#FAF6EE;
+  --line:#ddd2bb; --line-soft:#e8dfcb;
+  --f-body:"EB Garamond",Garamond,Georgia,serif;
+  --f-caps:"Cormorant SC","Cormorant Garamond",Georgia,serif;
+  --f-script:"Pinyon Script","Snell Roundhand",cursive;
+  --r:10px;
+  --shadow:0 1px 2px rgba(23,61,36,.06), 0 10px 26px -14px rgba(23,61,36,.28);
+  --lift:0 3px 8px rgba(23,61,36,.16), 0 24px 44px -16px rgba(23,61,36,.42);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+/* An id selector outranks the browser's own [hidden] rule, so #gate{display:grid}
+   kept the gate on screen after signing in and pushed the plan a thousand pixels
+   down the page. Said once here rather than guarded at every rule. */
+[hidden]{display:none!important}
+body{
+  background:var(--cream); color:var(--forest);
+  font:16px/1.5 var(--f-body);
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none;padding:0}
+:focus-visible{outline:2px solid var(--sage-deep);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1400px;margin:0 auto;padding:0 22px 90px}
+.caps{font-family:var(--f-caps);letter-spacing:.09em;text-transform:uppercase}
+
+/* ---------- the passcode gate ---------- */
+#gate{min-height:100vh;display:grid;place-items:center;padding:24px}
+.gatebox{
+  width:min(420px,100%);background:var(--paper);border:1px solid var(--line);
+  border-radius:14px;box-shadow:var(--shadow);padding:30px 28px 26px;text-align:center;
+}
+.gatebox .script{font-family:var(--f-script);font-size:40px;line-height:1.1;color:var(--forest)}
+.gatebox h1{font-family:var(--f-caps);font-weight:500;font-size:15px;letter-spacing:.17em;
+  text-transform:uppercase;color:var(--sage-deep);margin:4px 0 18px}
+.gatebox p{margin:0 0 16px;font-size:15px;color:var(--muted)}
+.gatebox input{
+  width:100%;text-align:center;letter-spacing:.3em;font-size:19px;padding:11px 12px;
+  border:1px solid var(--line);border-radius:9px;background:var(--cream-2);outline:none;
+}
+.gatebox input:focus{border-color:var(--sage-deep);background:#fff}
+.gmsg{min-height:1.4em;margin-top:12px;font-size:14px;color:var(--sage-deep)}
+.gmsg.bad{color:#8a3b22}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;
+  padding:24px 0 16px;border-bottom:1px solid var(--line)}
+.mark{margin-right:auto}
+.mark .script{font-family:var(--f-script);font-size:38px;line-height:1;display:block}
+.mark .sub{font-family:var(--f-caps);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--sage-deep)}
+.acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{
+  display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);
+  background:var(--paper);color:var(--forest);padding:8px 13px;border-radius:9px;
+  font-size:14px;transition:border-color .15s,background .15s,transform .08s;
+}
+.btn:hover{border-color:var(--sage-deep);background:#fff}
+.btn:active{transform:translateY(1px)}
+.btn.key{background:var(--forest);color:var(--cream);border-color:var(--forest)}
+.btn.key:hover{background:var(--moss);border-color:var(--moss)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--sage-deep)}
+.btn.quiet:hover{background:var(--cream-2);color:var(--forest)}
+.chip{font-size:13px;color:var(--sage-deep);display:flex;align-items:center;gap:7px;white-space:nowrap}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--sage);flex:none}
+.chip[data-s="saving"] .dot{background:var(--champagne);animation:beat 1s infinite}
+.chip[data-s="ok"] .dot{background:var(--moss)}
+.chip[data-s="bad"] .dot{background:#8a3b22}
+@keyframes beat{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* ---------- counts and legend ---------- */
+.tally{display:flex;gap:10px;flex-wrap:wrap;padding:16px 0 4px}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:10px;
+  padding:9px 14px;min-width:104px}
+.box .v{font-family:var(--f-caps);font-size:22px;line-height:1.1;display:block}
+.box .k{font-family:var(--f-caps);font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--sage-deep)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;
+  padding:14px 0 2px;font-size:13.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:50%;display:block;border:1.5px solid var(--sage)}
+.legend i.yes{background:var(--forest);border-color:var(--forest)}
+.legend i.sent{background:var(--champagne);border-color:#bda271}
+.legend i.unsent{background:transparent;border-color:var(--sage)}
+
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:272px minmax(0,1fr);gap:18px;align-items:start;padding-top:16px}
+.layout > *{min-width:0}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- the pool of people not yet seated ---------- */
+.pool{
+  background:var(--paper);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;
+  position:sticky;top:12px;max-height:calc(100vh - 28px);
+}
+@media (max-width:980px){.pool{position:static;max-height:none}}
+.pool h2{font-family:var(--f-caps);font-weight:500;font-size:13px;letter-spacing:.14em;
+  text-transform:uppercase;margin:0;padding:14px 15px 3px;color:var(--sage-deep)}
+.pool .n{padding:0 15px 10px;font-size:14px;color:var(--muted)}
+.pool .find{margin:0 13px 10px}
+.pool .find input{width:100%;border:1px solid var(--line);background:var(--cream-2);
+  border-radius:8px;padding:7px 10px;font-size:14px;outline:none}
+.pool .find input:focus{border-color:var(--sage-deep);background:#fff}
+.poolzone{overflow-y:auto;flex:1;padding:0 11px 14px;display:flex;flex-direction:column;gap:6px;min-height:90px}
+.poolzone.over{background:color-mix(in oklab,var(--champagne) 24%,var(--paper))}
+.empty{border:1px dashed var(--line);border-radius:9px;padding:14px;text-align:center;
+  font-size:13.5px;color:var(--sage-deep)}
+
+/* ---------- a person ---------- */
+.who{
+  display:flex;align-items:center;gap:8px;background:var(--paper);
+  border:1px solid var(--line);border-radius:9px;padding:7px 9px;
+  touch-action:none;user-select:none;transition:box-shadow .14s,border-color .14s;
+}
+.who:hover{border-color:var(--sage-deep);box-shadow:var(--shadow)}
+.who .nm{flex:1;min-width:0;font-size:14.5px;line-height:1.25;word-break:break-word}
+.who .st{width:13px;height:13px;border-radius:50%;flex:none;border:1.5px solid var(--sage);background:transparent}
+.who .st.yes{background:var(--forest);border-color:var(--forest)}
+.who .st.sent{background:var(--champagne);border-color:#bda271}
+.who .pair{font-family:var(--f-caps);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--sage-deep);background:var(--cream-2);border:1px solid var(--line-soft);
+  border-radius:5px;padding:2px 5px;flex:none}
+.who .cut{flex:none;width:22px;height:22px;border-radius:6px;color:var(--sage-deep);
+  font-size:15px;line-height:1;display:grid;place-items:center;border:1px solid transparent}
+.who .cut:hover{background:var(--cream-2);border-color:var(--line);color:var(--forest)}
+.who.lift{opacity:.3}
+.ghost{position:fixed;z-index:900;pointer-events:none;box-shadow:var(--lift);
+  transform:rotate(-1.4deg);opacity:.97;width:210px;background:var(--paper)}
+
+/* ---------- the floor of tables ---------- */
+.floor{display:grid;grid-template-columns:repeat(auto-fill,minmax(324px,1fr));gap:18px;align-items:start}
+.tbl{background:var(--paper);border:1px solid var(--line);border-radius:16px;
+  box-shadow:var(--shadow);padding:12px 12px 14px}
+.tbl.full{border-color:var(--sage-deep)}
+.thead{display:flex;align-items:center;gap:7px;padding:0 2px 8px}
+.tname{flex:1 1 40px;min-width:0;width:40px;border:1px solid transparent;background:none;
+  font-family:var(--f-caps);font-size:17px;letter-spacing:.05em;padding:3px 5px;border-radius:6px}
+.tname:hover{background:var(--cream-2)}
+.tname:focus{background:#fff;border-color:var(--sage-deep);outline:none}
+.tcount{font-family:var(--f-caps);font-size:12.5px;color:var(--sage-deep);flex:none;letter-spacing:.06em}
+.tsize{flex:none;border:1px solid var(--line);background:var(--cream-2);border-radius:6px;
+  padding:3px 4px;font-size:12.5px;outline:none}
+.tsize:focus{border-color:var(--sage-deep)}
+.trm{flex:none;width:23px;height:23px;border-radius:6px;color:var(--sage-deep);font-size:15px;
+  line-height:1;display:grid;place-items:center}
+.trm:hover{background:color-mix(in oklab,#8a3b22 12%,var(--paper));color:#8a3b22}
+
+/* The round table. Seats sit on the rim: each is rotated out to the radius and
+   then counter-rotated by the same angle, so the pill itself stays upright and
+   the name is readable without turning the page round. */
+/* The circle has to be wide enough that ten pills sit apart on the rim. The gap
+   between two of them is 2r.sin(180/n) minus the pill width, which at r=112 and
+   a 66px pill left three pixels and read as one unbroken ring. At r=118 it is
+   seven. The box must clear the furthest reach, r plus half a pill, which is
+   151px, so 310 square. */
+.round{position:relative;width:310px;height:310px;margin:2px auto 4px;--rad:118px}
+.cloth{position:absolute;inset:38px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%, #fff 0%, var(--cream-2) 78%);
+  border:1px solid var(--line)}
+.hub{position:absolute;inset:38px;display:grid;place-items:center;text-align:center;padding:14px}
+.hub .hn{font-family:var(--f-caps);font-size:15px;letter-spacing:.09em;line-height:1.2;color:var(--forest)}
+.hub .hs{font-family:var(--f-caps);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--sage-deep);margin-top:3px}
+.seat{
+  position:absolute;left:50%;top:50%;width:66px;height:34px;margin:-17px 0 0 -33px;
+  transform:rotate(var(--a)) translateY(calc(-1 * var(--rad))) rotate(calc(-1 * var(--a)));
+  border:1px solid var(--line);border-radius:17px;background:var(--paper);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  line-height:1.05;overflow:hidden;padding:0 3px;transition:border-color .14s,background .14s;
+}
+.seat .sn{font-family:var(--f-caps);font-size:8.5px;letter-spacing:.08em;color:var(--sage-deep)}
+.seat .sw{font-size:11px;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* An empty chair is a target to aim at, so it is drawn rather than merely
+   implied: at a hairline of the palest line colour it all but vanished. */
+.seat.free{border:1.5px dashed var(--sage);background:color-mix(in oklab,var(--cream-2) 55%,transparent)}
+.seat.free .sw{color:var(--sage-deep)}
+.seat.yes{background:var(--forest);border-color:var(--forest);color:var(--cream)}
+.seat.yes .sn{color:color-mix(in oklab,var(--champagne) 70%,var(--cream))}
+.seat.sent{background:var(--champagne);border-color:#bda271}
+.seat.unsent{background:var(--paper);border-color:var(--sage)}
+.seat.over{border-color:var(--sage-deep);box-shadow:0 0 0 3px color-mix(in oklab,var(--champagne) 60%,transparent)}
+.seat.lift{opacity:.35}
+
+/* the written-out list under each table: what the venue team actually reads */
+.sheetlist{list-style:none;margin:8px 0 0;padding:9px 4px 0;border-top:1px solid var(--line-soft);
+  display:grid;grid-template-columns:1fr 1fr;gap:1px 12px}
+@media (max-width:420px){.sheetlist{grid-template-columns:1fr}}
+.sheetlist li{display:flex;gap:6px;font-size:13.5px;line-height:1.45;align-items:baseline}
+.sheetlist li b{font-family:var(--f-caps);font-size:10.5px;color:var(--sage-deep);
+  min-width:13px;text-align:right;flex:none;font-weight:500}
+.sheetlist li .ln{min-width:0;word-break:break-word}
+.sheetlist li .dt{color:var(--sage-deep);font-size:12px;font-style:italic}
+.sheetlist li.vacant .ln{color:var(--sage);font-style:italic}
+.orient{font-family:var(--f-caps);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--sage-deep);text-align:center;padding-top:7px;display:none}
+.addtbl{border:1px dashed var(--line);border-radius:16px;padding:22px 14px;text-align:center;
+  font-family:var(--f-caps);font-size:13px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--sage-deep);width:100%;background:transparent;min-height:120px}
+.addtbl:hover{border-color:var(--sage-deep);color:var(--forest);background:var(--paper)}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);z-index:950;
+  background:var(--forest);color:var(--cream);padding:10px 18px;border-radius:99px;
+  font-size:14.5px;opacity:0;pointer-events:none;transition:.2s;box-shadow:var(--lift);
+  max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.foot{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);
+  font-size:13px;color:var(--sage-deep);line-height:1.7}
+
+/* ===========================================================================
+   Print. This is the reason the page exists in the shape it does: the plan
+   goes to the venue on paper, so what prints is the tables and nothing else.
+   Each table is kept whole on one page, the seat numbers are spelled out
+   under every circle, and the orientation line appears so the staff know
+   which seat is which way round.
+   =========================================================================== */
+@media print{
+  @page{size:A4 portrait;margin:14mm}
+  :root{--shadow:none;--lift:none}
+  body{background:#fff;font-size:12px}
+  .wrap{max-width:none;padding:0}
+  .top,.tally,.legend,.pool,.acts,.foot,.toast,#gate,.addtbl,.trm,.tsize{display:none!important}
+  .layout{display:block;padding:0}
+  /* Both of these are spans, so without display:block they ran together on one
+     line and the name sat on top of the date. */
+  .printhead{display:block!important;text-align:center;margin:0 0 9mm}
+  .printhead .script{display:block;font-family:var(--f-script);font-size:30pt;line-height:1.15}
+  .printhead .sub{display:block;font-family:var(--f-caps);font-size:9pt;letter-spacing:.18em;
+    text-transform:uppercase;color:#444;margin-top:1.5mm}
+  .floor{display:grid;grid-template-columns:1fr 1fr;gap:8mm}
+  .tbl{break-inside:avoid;page-break-inside:avoid;border:1px solid #bbb;box-shadow:none;
+    border-radius:10px;padding:5mm 4mm 5mm}
+  .thead{padding-bottom:2mm}
+  .tname{font-size:15pt;background:none!important;border-color:transparent!important}
+  .round{width:290px;height:290px;--rad:110px}
+  .cloth{inset:36px;background:#fff;border-color:#bbb}
+  .hub{inset:36px}
+  .seat{width:58px;height:30px;margin:-15px 0 0 -29px;border-color:#999}
+  .seat .sw{max-width:52px;font-size:9.5px}
+  .seat.yes{background:#173D24!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .seat.sent{background:#DCC49F!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .seat.free{border-style:dashed;border-color:#ccc}
+  .sheetlist{font-size:10.5pt}
+  .orient{display:block}
+}
+.printhead{display:none}
+</style>
+</head>
+<body>
+
+<!-- ─────────────────────────── the passcode gate ─────────────────────────── -->
+<div id="gate">
+  <form class="gatebox" id="gateForm" novalidate>
+    <span class="script">Seating</span>
+    <h1>Brina &amp; Hugh</h1>
+    <p>Enter your admin passcode to open the plan.</p>
+    <label class="caps" style="font-size:10px;letter-spacing:.14em;color:var(--sage-deep)" for="pass">Passcode</label>
+    <input id="pass" type="password" autocomplete="current-password" inputmode="numeric" required>
+    <p class="gmsg" id="gateMsg" role="status" aria-live="polite"></p>
+    <button class="btn key" type="submit" style="width:100%;justify-content:center;margin-top:4px">Open the plan</button>
+  </form>
+</div>
+
+<!-- ───────────────────────────── the plan itself ─────────────────────────── -->
+<div class="wrap" id="app" hidden>
+
+  <div class="printhead">
+    <span class="script">Brina &amp; Hugh</span>
+    <span class="sub">Seating plan &middot; Saturday 31 July 2027 &middot; Wrights Anglers Rest</span>
+  </div>
+
+  <header class="top">
+    <div class="mark">
+      <span class="script">Seating</span>
+      <span class="sub">Saturday 31 July 2027</span>
+    </div>
+    <div class="acts">
+      <span class="chip" id="chip" data-s="ok"><span class="dot"></span><span id="chipText">Loaded</span></span>
+      <button class="btn" id="btnPrint" type="button">Print</button>
+      <button class="btn" id="btnReload" type="button">Reload</button>
+      <button class="btn quiet" id="btnOut" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <div class="tally" id="tally"></div>
+
+  <div class="legend">
+    <span><i class="yes"></i> Replied yes</span>
+    <span><i class="sent"></i> Invitation sent, no reply yet</span>
+    <span><i class="unsent"></i> Not sent yet</span>
+    <span id="declinedNote"></span>
+  </div>
+
+  <div class="layout">
+    <aside class="pool">
+      <h2>Still to seat</h2>
+      <p class="n" id="poolN"></p>
+      <div class="find"><input id="poolFind" type="search" placeholder="Find a name" autocomplete="off"></div>
+      <div class="poolzone" id="poolZone"></div>
+    </aside>
+    <main>
+      <div class="floor" id="floor"></div>
+      <div style="padding-top:18px"><button class="addtbl" id="btnAdd" type="button">Add a table</button></div>
+    </main>
+  </div>
+
+  <p class="foot">
+    Drag a name onto a seat. Couples and plus ones travel together and are seated
+    side by side; use the scissors on a card to separate them if you need to.
+    Anyone who has replied no is left off this page entirely.
+    Changes save on their own.
+  </p>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var API = (window.BH_CONFIG && window.BH_CONFIG.appsScriptUrl) || '';
+  var TKEY = 'bh-admin';          // the same key the admin page uses, so one tab carries over
+  var MIN_SEATS = 8, MAX_SEATS = 10;
+
+  var token = '';
+  var guests = [], replies = [];
+  var plan = null;                // { v, tables:[{id,name,size,seats:[]}], unlinked:[inviteId] }
+  var planBase = '';              // the updated_at we read, so a save cannot overwrite someone else
+  var people = [], byKey = {};
+  var poolQuery = '';
+
+  // ---------------------------------------------------------------- plumbing
+  function api(action, payload) {
+    if (!API) return Promise.reject({ code: 'not_connected', message: 'The guest list is not connected yet.' });
+    var body = Object.assign({ action: action }, payload || {});
+    return fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      redirect: 'follow'
+    })
+      .catch(function () { throw { code: 'offline', message: 'Could not reach the guest list. Check your connection.' }; })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        var d;
+        try { d = JSON.parse(t); } catch (e) { throw { code: 'bad_response', message: 'Something went wrong. Please try again.' }; }
+        if (!d.ok) throw { code: d.code || 'error', message: d.error || 'Something went wrong. Please try again.' };
+        return d.data;
+      });
+  }
+  function el(tag, opts, kids) {
+    var n = document.createElement(tag);
+    if (opts) {
+      if (opts.cls) n.className = opts.cls;
+      if (opts.text != null) n.textContent = opts.text;
+      if (opts.attrs) Object.keys(opts.attrs).forEach(function (k) { n.setAttribute(k, opts.attrs[k]); });
+      if (opts.style) n.setAttribute('style', opts.style);
+    }
+    (kids || []).forEach(function (k) { if (k) n.appendChild(k); });
+    return n;
+  }
+  var toastT = null;
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 2600);
+  }
+  function setChip(state, text) {
+    var c = document.getElementById('chip');
+    c.setAttribute('data-s', state);
+    document.getElementById('chipText').textContent = text;
+  }
+  function clock() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+
+  // ------------------------------------------------------------------- gate
+  var gateForm = document.getElementById('gateForm');
+  var gateMsg = document.getElementById('gateMsg');
+
+  gateForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = document.getElementById('pass').value;
+    gateMsg.className = 'gmsg';
+    if (!v) { gateMsg.textContent = 'Enter your passcode.'; return; }
+    gateMsg.textContent = 'Checking…';
+    signIn(v).catch(function (err) {
+      gateMsg.className = 'gmsg bad';
+      gateMsg.textContent = (err && err.message) || 'That did not work.';
+    });
+  });
+
+  function signIn(pass) {
+    token = pass;
+    return load().then(function () {
+      try { sessionStorage.setItem(TKEY, token); } catch (e) {}
+      document.getElementById('gate').hidden = true;
+      document.getElementById('app').hidden = false;
+    }, function (err) { token = ''; throw err; });
+  }
+
+  document.getElementById('btnOut').addEventListener('click', function () {
+    try { sessionStorage.removeItem(TKEY); } catch (e) {}
+    location.reload();
+  });
+
+  // ------------------------------------------------------------------- load
+  function load() {
+    return api('adminSeating', { token: token }).then(function (d) {
+      guests = d.guests || [];
+      replies = d.replies || [];
+      planBase = d.planUpdatedAt || '';
+      derive();
+      plan = sane(d.plan);
+      tidy();
+      render();
+      setChip('ok', planBase ? 'Loaded' : 'New plan');
+    });
+  }
+
+  document.getElementById('btnReload').addEventListener('click', function () {
+    setChip('saving', 'Reloading…');
+    load().catch(function (err) { setChip('bad', (err && err.message) || 'Reload failed'); });
+  });
+
+  /**
+   * One person per seat rather than one per invitation, because a table has
+   * chairs and an invitation does not. A couple is two people with both names
+   * known from the start; a plus one is the named guest and a companion whose
+   * name arrives with the reply, so until then the second seat reads as their
+   * guest.
+   */
+  function derive() {
+    var replyFor = {};
+    replies.forEach(function (r) { replyFor[r.inviteId] = r; });
+
+    people = []; byKey = {};
+    guests.forEach(function (g) {
+      var r = replyFor[g.id];
+      var heads = g.type === 'single' ? 1 : 2;
+      for (var i = 0; i < heads; i++) {
+        var p = (r && Array.isArray(r.people) && r.people[i]) ? r.people[i] : null;
+        var name = (p && p.name) ? p.name
+          : i === 0 ? g.name
+          : g.type === 'couple' ? (g.partner || 'Partner')
+          : ('Guest of ' + g.name);
+        // A reply answers for each person separately, so one half of a couple
+        // can come while the other cannot. Where there is no reply the state is
+        // whether the invitation has even gone out yet.
+        var state = p ? (p.attending ? 'yes' : 'no') : (g.sentAt ? 'sent' : 'unsent');
+        var rec = {
+          key: g.id + ':' + i,
+          inviteId: g.id,
+          name: name,
+          state: state,
+          heads: heads,
+          diet: p ? dietOf(p) : []
+        };
+        people.push(rec);
+        byKey[rec.key] = rec;
+      }
+    });
+  }
+  function dietOf(p) {
+    var d = (Array.isArray(p.dietary) ? p.dietary : []).filter(function (x) {
+      return x !== 'Other' && x !== 'No dietary requirements';
+    });
+    if (p.dietaryOther) d.push(p.dietaryOther);
+    return d;
+  }
+  function active() { return people.filter(function (p) { return p.state !== 'no'; }); }
+
+  // ------------------------------------------------------------------- plan
+  function sane(raw) {
+    var p = (raw && typeof raw === 'object') ? raw : {};
+    var out = { v: 1, tables: [], unlinked: Array.isArray(p.unlinked) ? p.unlinked.map(String) : [] };
+    if (Array.isArray(p.tables) && p.tables.length) {
+      out.tables = p.tables.map(function (t, i) {
+        var size = Math.max(MIN_SEATS, Math.min(MAX_SEATS, parseInt(t && t.size, 10) || MAX_SEATS));
+        var seats = Array.isArray(t && t.seats) ? t.seats.slice(0, size) : [];
+        while (seats.length < size) seats.push(null);
+        return {
+          id: (t && t.id) ? String(t.id) : 't' + uid(),
+          name: (t && t.name) ? String(t.name).slice(0, 40) : 'Table ' + (i + 1),
+          size: size,
+          seats: seats.map(function (k) { return k ? String(k) : null; })
+        };
+      });
+    } else {
+      // Enough tables for everyone still standing, so the first thing she sees
+      // is somewhere to put people rather than a floor she has to build first.
+      var need = Math.max(1, Math.ceil(active().length / MAX_SEATS));
+      for (var i = 0; i < need; i++) out.tables.push(blankTable(i));
+    }
+    return out;
+  }
+  function blankTable(i) {
+    var seats = [];
+    for (var s = 0; s < MAX_SEATS; s++) seats.push(null);
+    return { id: 't' + uid(), name: 'Table ' + (i + 1), size: MAX_SEATS, seats: seats };
+  }
+
+  /**
+   * Clears out anything the plan remembers that the guest list no longer
+   * agrees with: someone removed from the list, someone who has since replied
+   * no, and the same person somehow sitting in two chairs.
+   */
+  function tidy() {
+    var seen = {};
+    plan.tables.forEach(function (t) {
+      t.seats = t.seats.map(function (k) {
+        if (!k) return null;
+        var p = byKey[k];
+        if (!p || p.state === 'no' || seen[k]) return null;
+        seen[k] = true;
+        return k;
+      });
+    });
+    var live = {};
+    people.forEach(function (p) { live[p.inviteId] = true; });
+    plan.unlinked = plan.unlinked.filter(function (id) { return live[id]; });
+  }
+
+  // --------------------------------------------------------- groups of two
+  /**
+   * The people who move as one. A couple and a plus one are kept together
+   * because that is nearly always what is wanted, and the scissors on the card
+   * writes the invitation into `unlinked` so the two can be placed apart.
+   * Where one of a pair has replied no the other is on their own regardless.
+   */
+  function groupOf(key) {
+    var p = byKey[key];
+    if (!p || p.heads < 2) return [key];
+    if (plan.unlinked.indexOf(p.inviteId) >= 0) return [key];
+    var mate = active().filter(function (q) { return q.inviteId === p.inviteId && q.key !== key; });
+    return mate.length ? [key, mate[0].key] : [key];
+  }
+  function linkedPair(key) { return groupOf(key).length > 1; }
+  function mateOf(key) {
+    var g = groupOf(key);
+    return g.length > 1 ? byKey[g[1]] : null;
+  }
+
+  // ------------------------------------------------------------- placement
+  function seatOf(key) {
+    for (var i = 0; i < plan.tables.length; i++) {
+      var j = plan.tables[i].seats.indexOf(key);
+      if (j >= 0) return { table: plan.tables[i], seat: j };
+    }
+    return null;
+  }
+  function lift(key) {
+    var at = seatOf(key);
+    if (at) at.table.seats[at.seat] = null;
+  }
+  function tableById(id) {
+    for (var i = 0; i < plan.tables.length; i++) if (plan.tables[i].id === id) return plan.tables[i];
+    return null;
+  }
+  /**
+   * Seating works on parties rather than chairs: a couple or a plus one is one
+   * party of two, everyone else a party of one. A drop rebuilds the table from
+   * its parties, in order, with the newcomer slotted in where it was dropped,
+   * and then lays them out from seat one round the circle.
+   *
+   * The first attempt moved only the person sitting in the chair that was
+   * dropped on, pushing them to the nearest free seat. It worked until the
+   * table had anyone at it: dropping a couple onto a seated couple left all
+   * four strewn around the table in seats 1, 2, 3 and 10, with neither pair
+   * together. Laying out whole parties cannot split a pair, so the promise
+   * holds however full the table is.
+   *
+   * A consequence worth knowing: people pack from seat one round, so there are
+   * never gaps in the middle. A table meant to hold eight is set to eight
+   * rather than left with two chairs standing empty.
+   */
+  function partiesAt(t) {
+    var out = [], seen = {};
+    for (var i = 0; i < t.size; i++) {
+      var k = t.seats[i];
+      if (!k || seen[k]) continue;
+      // only the halves actually at this table: the other one may be in the
+      // list, or sitting somewhere else entirely
+      var g = groupOf(k).filter(function (x) { return t.seats.indexOf(x) >= 0; });
+      g.forEach(function (x) { seen[x] = true; });
+      out.push(g);
+    }
+    return out;
+  }
+  /**
+   * Lays the parties out from seat one round the circle at the given size, and
+   * returns anyone who would not fit. A party is seated whole or not at all, so
+   * shrinking a table cannot leave one half of a couple behind in the last
+   * chair while the other is turned out.
+   */
+  function layOut(t, parties, size) {
+    var n = size || t.size;
+    var seats = [], i, left = [];
+    for (i = 0; i < n; i++) seats.push(null);
+    i = 0;
+    parties.forEach(function (g) {
+      if (i + g.length <= n) g.forEach(function (k) { seats[i++] = k; });
+      else left = left.concat(g);
+    });
+    t.size = n;
+    t.seats = seats;
+    return left;
+  }
+  /** Closes any gap left in the middle of a table, keeping the order. */
+  function repack(t) { layOut(t, partiesAt(t), t.size); }
+
+  function place(keys, tableId, seatIdx) {
+    var t = tableById(tableId);
+    if (!t) return;
+
+    // Lifting first means dragging within one table does not fight itself, and
+    // the chairs it frees can be the chairs the party needs.
+    keys.forEach(lift);
+
+    var parties = partiesAt(t);
+    var taken = 0;
+    parties.forEach(function (g) { taken += g.length; });
+    if (t.size - taken < keys.length) {
+      toast(keys.length > 1
+        ? t.name + ' has only one chair free, and these two sit together.'
+        : t.name + ' is full.');
+      render();
+      return;
+    }
+
+    // Where in the order the newcomer belongs: after every party already
+    // sitting ahead of the chair that was dropped on.
+    var at = 0;
+    parties.forEach(function (g) { if (t.seats.indexOf(g[0]) < seatIdx) at++; });
+    parties.splice(at, 0, keys);
+
+    layOut(t, parties);
+    changed();
+  }
+
+  function unseat(keys) {
+    keys.forEach(lift);
+    // Taking someone out of seat three would otherwise leave a hole in the
+    // middle of the printed list, which reads as a mistake rather than a space.
+    plan.tables.forEach(repack);
+    changed();
+  }
+
+  // ------------------------------------------------------------------- save
+  var saveT = null, saving = false, again = false;
+  function changed() { render(); clearTimeout(saveT); setChip('saving', 'Saving…'); saveT = setTimeout(save, 900); }
+  function save() {
+    if (saving) { again = true; return; }
+    saving = true;
+    api('adminSavePlan', { token: token, plan: plan, base: planBase }).then(function (d) {
+      planBase = d.updatedAt || planBase;
+      setChip('ok', 'Saved ' + clock());
+    }, function (err) {
+      if (err && err.code === 'conflict') {
+        setChip('bad', 'Changed elsewhere');
+        toast('The plan was changed somewhere else. Press Reload to pick that up.');
+      } else {
+        setChip('bad', (err && err.message) || 'Save failed');
+      }
+    }).then(function () {
+      saving = false;
+      if (again) { again = false; save(); }
+    });
+  }
+
+  // ----------------------------------------------------------------- render
+  function render() { renderTally(); renderPool(); renderFloor(); }
+
+  function renderTally() {
+    var all = active();
+    var yes = all.filter(function (p) { return p.state === 'yes'; }).length;
+    var seated = 0, chairs = 0;
+    plan.tables.forEach(function (t) {
+      chairs += t.size;
+      t.seats.forEach(function (k) { if (k) seated++; });
+    });
+    var box = document.getElementById('tally');
+    box.textContent = '';
+    [[all.length, 'To seat'], [seated, 'Seated'], [all.length - seated, 'Still standing'],
+     [plan.tables.length, plan.tables.length === 1 ? 'Table' : 'Tables'], [chairs, 'Chairs']]
+      .forEach(function (pair) {
+        box.appendChild(el('div', { cls: 'box' }, [
+          el('span', { cls: 'v', text: String(pair[0]) }),
+          el('span', { cls: 'k', text: pair[1] })
+        ]));
+      });
+    var dec = people.filter(function (p) { return p.state === 'no'; }).length;
+    document.getElementById('declinedNote').textContent =
+      dec ? (dec === 1 ? '1 person has replied no and is not shown' : dec + ' people have replied no and are not shown') : '';
+    var _ = yes;
+  }
+
+  function renderPool() {
+    var seated = {};
+    plan.tables.forEach(function (t) { t.seats.forEach(function (k) { if (k) seated[k] = true; }); });
+    var waiting = active().filter(function (p) { return !seated[p.key]; });
+    waiting.sort(function (a, b) { return a.name.localeCompare(b.name); });
+
+    document.getElementById('poolN').textContent =
+      waiting.length ? waiting.length + (waiting.length === 1 ? ' person' : ' people') + ' with nowhere to sit' : 'Everyone has a chair.';
+
+    var q = poolQuery.trim().toLowerCase();
+    var shown = q ? waiting.filter(function (p) { return p.name.toLowerCase().indexOf(q) >= 0; }) : waiting;
+
+    var zone = document.getElementById('poolZone');
+    zone.textContent = '';
+    if (!shown.length) {
+      zone.appendChild(el('p', { cls: 'empty', text: waiting.length ? 'No one by that name.' : 'Everyone is seated.' }));
+      return;
+    }
+    shown.forEach(function (p) { zone.appendChild(personCard(p)); });
+  }
+
+  function personCard(p) {
+    var mate = mateOf(p.key);
+    var kids = [
+      el('span', { cls: 'st ' + p.state, attrs: { title: stateWords(p.state) } }),
+      el('span', { cls: 'nm', text: p.name })
+    ];
+    if (mate) {
+      kids.push(el('span', { cls: 'pair', text: 'with ' + firstName(mate.name), attrs: { title: 'Seated beside ' + mate.name } }));
+      kids.push(el('button', {
+        cls: 'cut', text: '✂', attrs: { type: 'button', title: 'Seat these two apart', 'data-cut': p.inviteId }
+      }));
+    } else if (p.heads > 1 && plan.unlinked.indexOf(p.inviteId) >= 0) {
+      kids.push(el('button', {
+        cls: 'cut', text: '↻', attrs: { type: 'button', title: 'Seat these two together again', 'data-join': p.inviteId }
+      }));
+    }
+    return el('div', { cls: 'who', attrs: { 'data-key': p.key } }, kids);
+  }
+  function firstName(n) { return String(n).trim().split(/\s+/)[0]; }
+  function stateWords(s) {
+    return s === 'yes' ? 'Replied yes' : s === 'sent' ? 'Invitation sent, no reply yet' : 'Not sent yet';
+  }
+
+  function renderFloor() {
+    var floor = document.getElementById('floor');
+    floor.textContent = '';
+    plan.tables.forEach(function (t, ti) {
+      var taken = t.seats.filter(Boolean).length;
+
+      var head = el('div', { cls: 'thead' }, [
+        el('input', { cls: 'tname', attrs: { value: t.name, 'data-rename': t.id, 'aria-label': 'Table name', maxlength: '40' } }),
+        el('span', { cls: 'tcount', text: taken + ' / ' + t.size })
+      ]);
+      var sel = el('select', { cls: 'tsize', attrs: { 'data-size': t.id, 'aria-label': 'Chairs at this table' } });
+      for (var n = MIN_SEATS; n <= MAX_SEATS; n++) {
+        var o = el('option', { text: String(n), attrs: { value: String(n) } });
+        if (n === t.size) o.setAttribute('selected', 'selected');
+        sel.appendChild(o);
+      }
+      head.appendChild(sel);
+      head.appendChild(el('button', { cls: 'trm', text: '×', attrs: { type: 'button', 'data-drop': t.id, title: 'Remove this table' } }));
+
+      var round = el('div', { cls: 'round' }, [el('div', { cls: 'cloth' })]);
+      round.appendChild(el('div', { cls: 'hub' }, [
+        el('div', null, [
+          el('div', { cls: 'hn', text: t.name }),
+          el('div', { cls: 'hs', text: taken + ' of ' + t.size })
+        ])
+      ]));
+      t.seats.forEach(function (k, i) {
+        var angle = (360 / t.size) * i;
+        var p = k ? byKey[k] : null;
+        var seat = el('button', {
+          cls: 'seat ' + (p ? p.state : 'free'),
+          style: '--a:' + angle.toFixed(3) + 'deg',
+          attrs: {
+            type: 'button', 'data-table': t.id, 'data-seat': String(i),
+            title: p ? p.name + ' — ' + stateWords(p.state) : 'Seat ' + (i + 1) + ', free'
+          }
+        }, [
+          el('span', { cls: 'sn', text: String(i + 1) }),
+          el('span', { cls: 'sw', text: p ? firstName(p.name) : '–' })
+        ]);
+        if (p) seat.setAttribute('data-key', p.key);
+        round.appendChild(seat);
+      });
+
+      var list = el('ol', { cls: 'sheetlist' });
+      t.seats.forEach(function (k, i) {
+        var p = k ? byKey[k] : null;
+        list.appendChild(el('li', { cls: p ? '' : 'vacant' }, [
+          el('b', { text: String(i + 1) }),
+          el('span', { cls: 'ln', text: p ? p.name : 'free' }),
+          (p && p.diet.length) ? el('span', { cls: 'dt', text: p.diet.join(', ') }) : null
+        ]));
+      });
+
+      var sec = el('section', { cls: 'tbl' + (taken >= t.size ? ' full' : '') }, [
+        head, round, list,
+        el('p', { cls: 'orient', text: 'Seat 1 at the top, running clockwise' })
+      ]);
+      floor.appendChild(sec);
+      var _ = ti;
+    });
+  }
+
+  // --------------------------------------------------------- table controls
+  document.getElementById('btnAdd').addEventListener('click', function () {
+    plan.tables.push(blankTable(plan.tables.length));
+    changed();
+  });
+  document.getElementById('btnPrint').addEventListener('click', function () { window.print(); });
+  document.getElementById('poolFind').addEventListener('input', function () {
+    poolQuery = this.value; renderPool();
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.matches('[data-rename]')) {
+      var tb = tableById(t.getAttribute('data-rename'));
+      if (tb) { tb.name = t.value.slice(0, 40); clearTimeout(saveT); setChip('saving', 'Saving…'); saveT = setTimeout(save, 900); }
+      var hub = t.closest('.tbl').querySelector('.hn');
+      if (hub) hub.textContent = t.value;
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t.matches('[data-size]')) return;
+    var tb = tableById(t.getAttribute('data-size'));
+    if (!tb) return;
+    var want = Math.max(MIN_SEATS, Math.min(MAX_SEATS, parseInt(t.value, 10) || MAX_SEATS));
+    // Shrinking must not quietly lose anybody: whoever no longer fits goes back
+    // on the list, where they can be seen, rather than off the plan.
+    var left = layOut(tb, partiesAt(tb), want);
+    if (left.length) toast(left.length === 1 ? 'One person is back on the list.' : left.length + ' people are back on the list.');
+    changed();
+  });
+
+  document.addEventListener('click', function (e) {
+    var cut = e.target.closest('[data-cut]');
+    if (cut) {
+      var id = cut.getAttribute('data-cut');
+      if (plan.unlinked.indexOf(id) < 0) plan.unlinked.push(id);
+      changed();
+      toast('These two can now be seated apart.');
+      return;
+    }
+    var join = e.target.closest('[data-join]');
+    if (join) {
+      plan.unlinked = plan.unlinked.filter(function (x) { return x !== join.getAttribute('data-join'); });
+      changed();
+      toast('Back together.');
+      return;
+    }
+    var drop = e.target.closest('[data-drop]');
+    if (drop) {
+      var tb = tableById(drop.getAttribute('data-drop'));
+      if (!tb) return;
+      var sat = tb.seats.filter(Boolean).length;
+      if (sat && !window.confirm(tb.name + ' has ' + sat + ' ' + (sat === 1 ? 'person' : 'people') + ' at it. Remove the table and put them back on the list?')) return;
+      plan.tables = plan.tables.filter(function (x) { return x.id !== tb.id; });
+      changed();
+      return;
+    }
+  });
+
+  // ------------------------------------------------------------ drag and drop
+  /**
+   * Pointer events rather than HTML5 drag and drop, because the latter has no
+   * useful behaviour on a touch screen and cannot show a pair moving as one.
+   * A press becomes a drag only after the pointer has travelled a few pixels,
+   * so a plain click on the scissors or a seat still reads as a click.
+   */
+  var drag = null;
+
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return;
+    if (e.target.closest('button[data-cut], button[data-join], button[data-drop], input, select')) return;
+    var card = e.target.closest('[data-key]');
+    if (!card) return;
+    var key = card.getAttribute('data-key');
+    if (!byKey[key]) return;
+    drag = {
+      key: key, keys: groupOf(key), from: card, id: e.pointerId,
+      x0: e.clientX, y0: e.clientY, live: false, ghost: null, target: null
+    };
+  });
+
+  document.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.live) {
+      if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < 5) return;
+      begin(e);
+    }
+    drag.ghost.style.left = (e.clientX - 100) + 'px';
+    drag.ghost.style.top = (e.clientY - 20) + 'px';
+    hover(e.clientX, e.clientY);
+  });
+
+  function begin(e) {
+    drag.live = true;
+    try { drag.from.setPointerCapture && drag.from.setPointerCapture(drag.id); } catch (err) {}
+    var names = drag.keys.map(function (k) { return byKey[k].name; }).join(' & ');
+    var g = el('div', { cls: 'who ghost' }, [
+      el('span', { cls: 'st ' + byKey[drag.key].state }),
+      el('span', { cls: 'nm', text: names })
+    ]);
+    document.body.appendChild(g);
+    drag.ghost = g;
+    drag.keys.forEach(function (k) {
+      document.querySelectorAll('[data-key="' + k + '"]').forEach(function (n) { n.classList.add('lift'); });
+    });
+    document.body.style.cursor = 'grabbing';
+  }
+
+  function hover(x, y) {
+    if (drag.target) { drag.target.classList.remove('over'); drag.target = null; }
+    var under = document.elementFromPoint(x, y);
+    if (!under) return;
+    var seat = under.closest('.seat');
+    var pool = under.closest('#poolZone');
+    var t = seat || pool;
+    if (t) { t.classList.add('over'); drag.target = t; }
+  }
+
+  document.addEventListener('pointerup', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag; drag = null;
+    document.body.style.cursor = '';
+    if (d.ghost) d.ghost.remove();
+    if (d.target) d.target.classList.remove('over');
+    document.querySelectorAll('.lift').forEach(function (n) { n.classList.remove('lift'); });
+    if (!d.live) return;
+
+    var t = d.target;
+    if (!t) { render(); return; }
+    if (t.id === 'poolZone') { unseat(d.keys); return; }
+    var tableId = t.getAttribute('data-table');
+    var seatIdx = parseInt(t.getAttribute('data-seat'), 10);
+    if (!tableId || isNaN(seatIdx)) { render(); return; }
+    place(d.keys, tableId, seatIdx);
+  });
+
+  document.addEventListener('pointercancel', function () {
+    if (!drag) return;
+    if (drag.ghost) drag.ghost.remove();
+    if (drag.target) drag.target.classList.remove('over');
+    drag = null;
+    document.body.style.cursor = '';
+    render();
+  });
+
+  // ------------------------------------------------------------------ start
+  var saved = '';
+  try { saved = sessionStorage.getItem(TKEY) || ''; } catch (e) {}
+  if (saved) {
+    token = saved;
+    load().then(function () {
+      document.getElementById('gate').hidden = true;
+      document.getElementById('app').hidden = false;
+    }, function () {
+      token = '';
+      try { sessionStorage.removeItem(TKEY); } catch (e) {}
+      document.getElementById('pass').focus();
+    });
+  } else {
+    document.getElementById('pass').focus();
+  }
+})();
+</script>
+</body>
+</html>
