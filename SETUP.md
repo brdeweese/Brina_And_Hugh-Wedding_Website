@@ -61,7 +61,7 @@ again: **Settings > Pages > Source: GitHub Actions**.
 
 ## 7. Test it end to end
 
-1. Open `https://brdeweese.github.io/Brina_And_Hugh-Wedding_Website/?admin#rsvp`,
+1. Open `https://brugh.ie/?admin#rsvp`,
    get through the envelope, and enter your passcode.
 2. Add yourself as a guest.
 3. Use the switch in the bottom-left corner to view as **Guest**, type your
