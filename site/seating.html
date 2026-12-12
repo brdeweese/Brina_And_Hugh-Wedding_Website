@@ -418,7 +418,7 @@ button{cursor:pointer;background:none;border:none;padding:0}
 
   gateForm.addEventListener('submit', function (e) {
     e.preventDefault();
-    var v = document.getElementById('pass').value;
+    var v = (document.getElementById('pass').value || '').trim();
     gateMsg.className = 'gmsg';
     if (!v) { gateMsg.textContent = 'Enter your passcode.'; return; }
     gateMsg.textContent = 'Checking…';
@@ -428,9 +428,29 @@ button{cursor:pointer;background:none;border:none;padding:0}
     });
   });
 
+  /**
+   * The passcode this page is holding is not one the sheet will take. Ask for
+   * it again rather than sitting there failing, and keep the queued changes:
+   * they go up the moment she is back in, so nothing she did is lost to it.
+   */
+  function askAgain(msg) {
+    token = '';
+    try { sessionStorage.removeItem(TKEY); } catch (e) {}
+    stopPolling();
+    document.getElementById('app').hidden = true;
+    document.getElementById('gate').hidden = false;
+    gateMsg.className = 'gmsg bad';
+    gateMsg.textContent = msg;
+    var box = document.getElementById('pass');
+    box.value = '';
+    box.focus();
+  }
+
   function signIn(pass) {
     token = pass;
-    return load().then(function () {
+    // Signing in with work still queued must not reload over the top of it.
+    // rebase fetches what is in the sheet and lays the queued changes back on.
+    return (pending.length ? rebase() : load()).then(function () {
       try { sessionStorage.setItem(TKEY, token); } catch (e) {}
       document.getElementById('gate').hidden = true;
       document.getElementById('app').hidden = false;
@@ -783,6 +803,13 @@ button{cursor:pointer;background:none;border:none;padding:0}
       if (pending.length) queueSave(); else setChip('ok', 'Saved ' + clock());
     }, function (err) {
       if (err && err.code === 'conflict') return rebase();
+      if (err && (err.code === 'bad_token' || err.code === 'locked')) {
+        setChip('bad', 'Not saved yet');
+        askAgain(err.code === 'locked'
+          ? (err.message || 'Locked for a few minutes. Try again shortly.')
+          : 'Please enter your passcode again, and this change will save.');
+        return;
+      }
       setChip('bad', (err && err.message) || 'Save failed');
     }).then(function () {
       saving = false;
@@ -803,14 +830,25 @@ button{cursor:pointer;background:none;border:none;padding:0}
       replies = d.replies || [];
       planRev = Number(d.rev) || 0;
       derive();
-      plan = sane(d.plan);
-      tidy();
-      var queued = pending;
-      pending = [];
       var lost = 0;
-      queued.forEach(function (op) {
-        if (apply(op) === false) lost++; else pending.push(op);
-      });
+      if (d.plan) {
+        plan = sane(d.plan);
+        tidy();
+        var queued = pending;
+        pending = [];
+        queued.forEach(function (op) {
+          if (apply(op) === false) lost++; else pending.push(op);
+        });
+      } else {
+        // Nothing in the sheet yet, so there is nothing to lay anything on top
+        // of. Keep what is here rather than rebuilding it: sane() mints a new
+        // id for every table it invents, and each queued change names the
+        // table it belongs to, so rebuilding would orphan all of them. That is
+        // not a corner case. It is the state of the plan until the very first
+        // save lands, which is exactly when a save is most likely to be
+        // refused and most galling to lose.
+        tidy();
+      }
       render();
       if (lost) toast(lost === 1
         ? 'One of your changes no longer fitted the plan and was left out.'
