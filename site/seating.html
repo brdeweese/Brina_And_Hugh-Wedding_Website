@@ -355,7 +355,8 @@ button{cursor:pointer;background:none;border:none;padding:0}
   var token = '';
   var guests = [], replies = [];
   var plan = null;                // { v, tables:[{id,name,size,seats:[]}], unlinked:[inviteId] }
-  var planBase = '';              // the updated_at we read, so a save cannot overwrite someone else
+  var planRev = 0;                // the revision this page was built on
+  var pending = [];               // changes made here that the sheet has not taken yet
   var people = [], byKey = {};
   var poolQuery = '';
 
@@ -441,12 +442,12 @@ button{cursor:pointer;background:none;border:none;padding:0}
     return api('adminSeating', { token: token }).then(function (d) {
       guests = d.guests || [];
       replies = d.replies || [];
-      planBase = d.planUpdatedAt || '';
+      planRev = Number(d.rev) || 0;
       derive();
       plan = sane(d.plan);
       tidy();
       render();
-      setChip('ok', planBase ? 'Loaded' : 'New plan');
+      setChip('ok', planRev ? 'Loaded' : 'New plan');
     });
   }
 
@@ -646,8 +647,11 @@ button{cursor:pointer;background:none;border:none;padding:0}
   function repack(t) { layOut(t, partiesAt(t), t.size); }
 
   function place(keys, tableId, seatIdx) {
+    change({ t: 'place', keys: keys, table: tableId, seat: seatIdx });
+  }
+  function doPlace(keys, tableId, seatIdx) {
     var t = tableById(tableId);
-    if (!t) return;
+    if (!t) return false;
 
     // Lifting first means dragging within one table does not fight itself, and
     // the chairs it frees can be the chairs the party needs.
@@ -660,8 +664,7 @@ button{cursor:pointer;background:none;border:none;padding:0}
       toast(keys.length > 1
         ? t.name + ' has only one chair free, and these two sit together.'
         : t.name + ' is full.');
-      render();
-      return;
+      return false;
     }
 
     // Where in the order the newcomer belongs: after every party already
@@ -671,38 +674,140 @@ button{cursor:pointer;background:none;border:none;padding:0}
     parties.splice(at, 0, keys);
 
     layOut(t, parties);
-    changed();
   }
 
-  function unseat(keys) {
+  function unseat(keys) { change({ t: 'unseat', keys: keys }); }
+  function doUnseat(keys) {
     keys.forEach(lift);
     // Taking someone out of seat three would otherwise leave a hole in the
     // middle of the printed list, which reads as a mistake rather than a space.
     plan.tables.forEach(repack);
-    changed();
   }
 
-  // ------------------------------------------------------------------- save
+  // ---------------------------------------------------------------- changes
   var saveT = null, saving = false, again = false;
-  function changed() { render(); clearTimeout(saveT); setChip('saving', 'Saving…'); saveT = setTimeout(save, 900); }
+
+  /**
+   * Every change to the plan goes through here, so that a change can be
+   * described as well as made.
+   *
+   * That matters because two people have this open at once. If Hugh saves
+   * while a change made here is still in flight, the sheet refuses it, and the
+   * only way to keep that change rather than make her do it again is to fetch
+   * what he wrote and lay this one back on top. A finished plan cannot be laid
+   * on top of anything. A described change can.
+   */
+  function change(op) {
+    if (apply(op) === false) { render(); return; }
+    // A rename arrives one letter at a time and only the last one means
+    // anything, so it replaces the letter before it rather than queueing.
+    var last = pending[pending.length - 1];
+    if (op.t === 'rename' && last && last.t === 'rename' && last.table === op.table) pending.pop();
+    pending.push(op);
+    // Re-rendering mid-rename would rebuild the very box being typed into and
+    // take the cursor with it.
+    if (op.t !== 'rename') render();
+    queueSave();
+  }
+  function queueSave() { clearTimeout(saveT); setChip('saving', 'Saving…'); saveT = setTimeout(save, 900); }
+
+  /** Carries a described change out. Returns false if it could not be done. */
+  function apply(op) {
+    if (op.t === 'place') return doPlace(op.keys, op.table, op.seat);
+    if (op.t === 'unseat') return doUnseat(op.keys);
+    if (op.t === 'addTable') { plan.tables.push(blankTable(plan.tables.length)); return; }
+    if (op.t === 'dropTable') { plan.tables = plan.tables.filter(function (x) { return x.id !== op.table; }); return; }
+    if (op.t === 'cut') { if (plan.unlinked.indexOf(op.id) < 0) plan.unlinked.push(op.id); return; }
+    if (op.t === 'join') { plan.unlinked = plan.unlinked.filter(function (x) { return x !== op.id; }); return; }
+    // What is left needs the table to still be there. It may not be: the other
+    // computer can have removed it between this change and the save.
+    var t = tableById(op.table);
+    if (!t) return false;
+    if (op.t === 'rename') { t.name = op.name; return; }
+    if (op.t === 'resize') {
+      var left = layOut(t, partiesAt(t), op.size);
+      if (left.length) toast(left.length === 1 ? 'One person is back on the list.' : left.length + ' people are back on the list.');
+      return;
+    }
+  }
   function save() {
     if (saving) { again = true; return; }
+    if (!pending.length) return;
     saving = true;
-    api('adminSavePlan', { token: token, plan: plan, base: planBase }).then(function (d) {
-      planBase = d.updatedAt || planBase;
-      setChip('ok', 'Saved ' + clock());
+    // How many of the queued changes this save actually carries. Anything
+    // added while it is in the air is not in the plan being sent, so it has to
+    // stay queued for the next one.
+    var carried = pending.length;
+    api('adminSavePlan', { token: token, plan: plan, base: planRev }).then(function (d) {
+      planRev = Number(d.rev) || planRev;
+      pending = pending.slice(carried);
+      if (pending.length) queueSave(); else setChip('ok', 'Saved ' + clock());
     }, function (err) {
-      if (err && err.code === 'conflict') {
-        setChip('bad', 'Changed elsewhere');
-        toast('The plan was changed somewhere else. Press Reload to pick that up.');
-      } else {
-        setChip('bad', (err && err.message) || 'Save failed');
-      }
+      if (err && err.code === 'conflict') return rebase();
+      setChip('bad', (err && err.message) || 'Save failed');
     }).then(function () {
       saving = false;
       if (again) { again = false; save(); }
     });
   }
+
+  /**
+   * The other computer saved first. Rather than tell her to press Reload and
+   * do her change again, take what they wrote and lay the queued changes back
+   * on top of it. A change that no longer makes sense against their plan, such
+   * as renaming a table they have just removed, is dropped rather than forced.
+   */
+  function rebase() {
+    setChip('saving', 'Catching up…');
+    return api('adminSeating', { token: token }).then(function (d) {
+      guests = d.guests || [];
+      replies = d.replies || [];
+      planRev = Number(d.rev) || 0;
+      derive();
+      plan = sane(d.plan);
+      tidy();
+      var queued = pending;
+      pending = [];
+      var lost = 0;
+      queued.forEach(function (op) {
+        if (apply(op) === false) lost++; else pending.push(op);
+      });
+      render();
+      if (lost) toast(lost === 1
+        ? 'One of your changes no longer fitted the plan and was left out.'
+        : lost + ' of your changes no longer fitted the plan and were left out.');
+      if (pending.length) queueSave(); else setChip('ok', 'Up to date');
+    });
+  }
+
+  // ------------------------------------------------------------- the other one
+  /**
+   * Both of them have this open, so the page asks every so often whether the
+   * revision has moved and pulls the new plan in when it has.
+   *
+   * It asks for the number on its own rather than the whole plan, and only
+   * while the tab is in front and there is nothing of her own waiting to go.
+   * Apps Script gives a consumer account ninety minutes of script time a day,
+   * so a question asked every few seconds by two people all afternoon would be
+   * a real cost for an answer that rarely changes.
+   */
+  var POLL_MS = 20000;
+  function poll() {
+    if (document.hidden || saving || pending.length) return;
+    api('adminPlanRev', { token: token }).then(function (d) {
+      if ((Number(d.rev) || 0) !== planRev) pullIn();
+    }, function () {});
+  }
+  function pullIn() {
+    if (saving || pending.length) return;   // it moved again while we asked
+    load().then(function () {
+      setChip('ok', 'Updated ' + clock());
+      toast('The plan was changed on the other computer. This is the latest.');
+    }, function () {});
+  }
+  setInterval(poll, POLL_MS);
+  // Coming back to the tab is exactly when the plan is most likely to be stale.
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
 
   // ----------------------------------------------------------------- render
   function render() { renderTally(); renderPool(); renderFloor(); }
@@ -840,8 +945,7 @@ button{cursor:pointer;background:none;border:none;padding:0}
 
   // --------------------------------------------------------- table controls
   document.getElementById('btnAdd').addEventListener('click', function () {
-    plan.tables.push(blankTable(plan.tables.length));
-    changed();
+    change({ t: 'addTable' });
   });
   document.getElementById('btnPrint').addEventListener('click', function () { window.print(); });
   document.getElementById('poolFind').addEventListener('input', function () {
@@ -852,7 +956,7 @@ button{cursor:pointer;background:none;border:none;padding:0}
     var t = e.target;
     if (t.matches('[data-rename]')) {
       var tb = tableById(t.getAttribute('data-rename'));
-      if (tb) { tb.name = t.value.slice(0, 40); clearTimeout(saveT); setChip('saving', 'Saving…'); saveT = setTimeout(save, 900); }
+      if (tb) change({ t: 'rename', table: tb.id, name: t.value.slice(0, 40) });
       var hub = t.closest('.tbl').querySelector('.hn');
       if (hub) hub.textContent = t.value;
     }
@@ -864,25 +968,22 @@ button{cursor:pointer;background:none;border:none;padding:0}
     if (!tb) return;
     var want = Math.max(MIN_SEATS, Math.min(MAX_SEATS, parseInt(t.value, 10) || MAX_SEATS));
     // Shrinking must not quietly lose anybody: whoever no longer fits goes back
-    // on the list, where they can be seen, rather than off the plan.
-    var left = layOut(tb, partiesAt(tb), want);
-    if (left.length) toast(left.length === 1 ? 'One person is back on the list.' : left.length + ' people are back on the list.');
-    changed();
+    // on the list, where they can be seen, rather than off the plan. apply()
+    // does that, and says so.
+    change({ t: 'resize', table: tb.id, size: want });
   });
 
   document.addEventListener('click', function (e) {
     var cut = e.target.closest('[data-cut]');
     if (cut) {
       var id = cut.getAttribute('data-cut');
-      if (plan.unlinked.indexOf(id) < 0) plan.unlinked.push(id);
-      changed();
+      change({ t: 'cut', id: id });
       toast('These two can now be seated apart.');
       return;
     }
     var join = e.target.closest('[data-join]');
     if (join) {
-      plan.unlinked = plan.unlinked.filter(function (x) { return x !== join.getAttribute('data-join'); });
-      changed();
+      change({ t: 'join', id: join.getAttribute('data-join') });
       toast('Back together.');
       return;
     }
@@ -892,8 +993,7 @@ button{cursor:pointer;background:none;border:none;padding:0}
       if (!tb) return;
       var sat = tb.seats.filter(Boolean).length;
       if (sat && !window.confirm(tb.name + ' has ' + sat + ' ' + (sat === 1 ? 'person' : 'people') + ' at it. Remove the table and put them back on the list?')) return;
-      plan.tables = plan.tables.filter(function (x) { return x.id !== tb.id; });
-      changed();
+      change({ t: 'dropTable', table: tb.id });
       return;
     }
   });

@@ -46,7 +46,17 @@ var TAB_PLAN = 'Seating';
 // A tick would answer 'has it gone out'; the date also answers 'how long have
 // they had it', which is the question being asked in March.
 var GUEST_HEADERS = ['id', 'name', 'type', 'partner', 'added_at', 'invite_url', 'sent_at'];
-var PLAN_HEADERS = ['plan_json', 'updated_at'];
+// rev is a plain counter rather than a timestamp, and it is what a save is
+// checked against. A timestamp looked tidier and did not work: writeRow puts
+// values in through setValues, which parses a string the way typing it would,
+// so an ISO date went into the cell as a date value and came back out through
+// a different conversion. What returned was rarely the string that went in, so
+// every save after the first was refused as a clash with a change nobody had
+// made. An integer survives the round trip unchanged.
+//
+// updated_at is kept beside it so the sheet is readable by eye. Nothing
+// compares it.
+var PLAN_HEADERS = ['plan_json', 'rev', 'updated_at'];
 var REPLY_HEADERS = [
   'invite_id',
   'invited_as',
@@ -154,6 +164,10 @@ function doPost(e) {
     if (action === 'adminSeating') {
       requireAdmin(body.token);
       return json({ ok: true, data: adminSeating() });
+    }
+    if (action === 'adminPlanRev') {
+      requireAdmin(body.token);
+      return json({ ok: true, data: adminPlanRev() });
     }
     if (action === 'adminSavePlan') {
       requireAdmin(body.token);
@@ -532,15 +546,36 @@ function adminSeating() {
     guests: guests.map(guestOut),
     replies: liveReplies(guests),
     plan: stored.plan,
-    planUpdatedAt: stored.updatedAt,
+    rev: stored.rev,
   };
 }
 
 /** The plan as stored, or nulls when nobody has made one yet. */
 function readPlan() {
   var row = readTab(TAB_PLAN).rows[0];
-  if (!row) return { plan: null, updatedAt: '' };
-  return { plan: parseJson(row.plan_json, null), updatedAt: String(row.updated_at || '') };
+  if (!row) return { plan: null, rev: 0 };
+  return { plan: parseJson(row.plan_json, null), rev: Number(row.rev) || 0 };
+}
+
+/**
+ * Just the revision number, for the page to ask every so often whether the
+ * other person has saved. It reads two small ranges rather than the row, so it
+ * never drags the whole plan back across for an answer that is one number.
+ */
+function adminPlanRev() {
+  var sh = sheet(TAB_PLAN);
+  var col = planRevColumn(sh);
+  if (sh.getLastRow() < 2) return { rev: 0 };
+  return { rev: Number(sh.getRange(2, col).getValue()) || 0 };
+}
+
+/** Where `rev` sits, or a clear refusal if setupSheet has not added it yet. */
+function planRevColumn(sh) {
+  var headers = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
+  for (var i = 0; i < headers.length; i++) {
+    if (String(headers[i]).trim() === 'rev') return i + 1;
+  }
+  fail('The Seating sheet has no rev column yet. Run setupSheet once from the Apps Script editor.', 'not_setup');
 }
 
 function adminSavePlan(body) {
@@ -554,18 +589,25 @@ function adminSavePlan(body) {
   lock.waitLock(20000);
   try {
     var tab = readTab(TAB_PLAN);
+    if (tab.headers.indexOf('rev') < 0) {
+      fail('The Seating sheet has no rev column yet. Run setupSheet once from the Apps Script editor.', 'not_setup');
+    }
     var row = tab.rows[0];
-    var stored = row ? String(row.updated_at || '') : '';
+    var stored = row ? (Number(row.rev) || 0) : 0;
     // Two people may have the plan open at once. A save is allowed only when it
     // was built on what is already in the sheet. Without this the second person
     // to press save quietly undoes the first one's work, and neither of them
     // sees it happen.
-    if (body.base !== undefined && String(body.base || '') !== stored) {
-      fail('The plan was changed somewhere else. Reload the page to pick those changes up first.', 'conflict');
+    if (body.base !== undefined && Number(body.base) !== stored) {
+      fail('The plan was changed somewhere else.', 'conflict');
     }
-    var now = new Date().toISOString();
-    writeRow(tab, row ? row._row : null, { plan_json: text, updated_at: now });
-    return { updatedAt: now };
+    var next = stored + 1;
+    writeRow(tab, row ? row._row : null, {
+      plan_json: text,
+      rev: next,
+      updated_at: new Date().toISOString(),
+    });
+    return { rev: next };
   } finally {
     lock.releaseLock();
   }
